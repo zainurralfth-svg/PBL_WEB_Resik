@@ -11,6 +11,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\Rule;
 
 /**
  * API aplikasi petugas untuk penjemputan B3.
@@ -27,6 +28,7 @@ class B3PetugasController extends Controller
     private const SUDAH_DIJEMPUT = [
         B3Pendaftaran::MENUNGGU_VERIFIKASI,
         B3Pendaftaran::DIVERIFIKASI,
+        B3Pendaftaran::TIDAK_ADA_DI_TEMPAT,
     ];
 
     // ───────────────────────── helper ─────────────────────────
@@ -75,7 +77,11 @@ class B3PetugasController extends Controller
 
     private function statusApp(string $statusDb): string
     {
-        return in_array($statusDb, self::SUDAH_DIJEMPUT, true) ? 'selesai' : 'pending';
+    if ($statusDb === B3Pendaftaran::TIDAK_ADA_DI_TEMPAT) {
+        return 'tidak_ada';
+    }
+
+    return in_array($statusDb, self::SUDAH_DIJEMPUT, true) ? 'selesai' : 'pending';
     }
 
     private function namaWilayah($tugas): string
@@ -109,6 +115,10 @@ class B3PetugasController extends Controller
             // path relatif (mis. "b3/b3_1_2026....jpg"); di Flutter pakai ApiConfig.imageUrl()
             'foto_bukti'         => $t->foto_bukti,
             'tgl_dijemput'       => $t->tgl_dijemput?->toIso8601String(),
+            'alasan_tidak_ada'   => $t->alasan_tidak_ada,
+            'alasan_tidak_ada_label' => $t->alasan_tidak_ada,
+            'catatan_tidak_ada'   => $t->catatan_tidak_ada,
+            'tgl_tidak_ada'       => $t->tgl_tidak_ada?->toIso8601String(),
             'items'              => $t->items
                 ->map(fn ($i) => [
                     'id'             => $i->id,
@@ -138,7 +148,7 @@ class B3PetugasController extends Controller
 
         $tasks = $query->orderBy('id')->get()
             ->map(fn ($t) => $this->formatTugas($t))
-            ->sortBy(fn ($t) => $t['status'] === 'selesai' ? 1 : 0) // yang belum dijemput di atas
+            ->sortBy(fn ($t) => ['pending' => 0, 'tidak_ada' => 1, 'selesai' => 2][$t['status']] ?? 0)
             ->values();
 
         return response()->json([
@@ -162,6 +172,7 @@ class B3PetugasController extends Controller
             'success' => true,
             'data'    => [
                 'dijemput'    => $tugas->whereIn('status', self::SUDAH_DIJEMPUT)->count(),
+                'tidak_ada' => $tugas->where('status', B3Pendaftaran::TIDAK_ADA_DI_TEMPAT)->count(),
                 'total_warga' => $tugas->count(),
                 'total_berat' => round((float) $tugas->sum('est_berat'), 1),
                 'wilayah'     => $this->namaWilayah($tugas),
@@ -182,14 +193,16 @@ class B3PetugasController extends Controller
         $listDesa = $tugas->groupBy('id_desa')->map(function ($grup) {
             $total    = $grup->count();
             $dijemput = $grup->whereIn('status', self::SUDAH_DIJEMPUT)->count();
+            $tidakAda = $grup->where('status', B3Pendaftaran::TIDAK_ADA_DI_TEMPAT)->count();
 
             return [
                 'id_desa'          => $grup->first()->id_desa,
                 'nama_desa'        => $grup->first()->nama_desa,
                 'total_warga_desa' => $total,
                 'dijemput_desa'    => $dijemput,
+                'tidak_ada_desa'   => $tidakAda,
                 'est_berat_desa'   => round((float) $grup->sum('est_berat'), 1),
-                'status_rute'      => ($total > 0 && $dijemput >= $total) ? 'Selesai' : 'Dijadwalkan',
+                'status_rute' => ($total > 0 && ($dijemput + $tidakAda) >= $total) ? 'Selesai' : 'Dijadwalkan',
             ];
         })->sortBy('nama_desa')->values();
 
@@ -312,6 +325,9 @@ class B3PetugasController extends Controller
                 'tgl_dijemput'       => now(),
                 'catatan_verifikasi' => $input['catatan'],
                 'foto_bukti'         => $fotoPath,
+                'alasan_tidak_ada'  => null,
+                'catatan_tidak_ada' => null,
+                'tgl_tidak_ada'     => null,
             ])->save();
 
             return ['kode' => 200, 'data' => $p->fresh(['items', 'masyarakat', 'pns', 'desa'])];
@@ -333,6 +349,87 @@ class B3PetugasController extends Controller
      * Semua penjemputan yang pernah dikerjakan petugas ini (termasuk periode yang sudah selesai),
      * terbaru di atas. Dipakai layar Riwayat.
      */
+    /**
+ * POST /petugas/b3-tasks/{id}/tidak-ada
+ * Body: id_petugas, alasan, catatan (wajib bila alasan = lainnya), foto (opsional)
+ */
+public function tidakAda(Request $request, $id)
+{
+    $idPetugas = $this->idPetugas($request);
+    if (! $idPetugas) {
+        return $this->tanpaPetugas();
+    }
+
+    $validator = Validator::make($request->all(), [
+        'alasan'  => ['required', 'string', 'in:' . implode(',', array_keys(B3Pendaftaran::ALASAN_TIDAK_ADA))],
+        'catatan' => ['nullable', 'string', 'max:500', 'required_if:alasan,lainnya'],
+        'foto'    => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
+    ], [
+        'alasan.required'     => 'Alasan wajib dipilih.',
+        'alasan.in'           => 'Alasan tidak valid.',
+        'catatan.required_if' => 'Catatan wajib diisi jika alasannya "Lainnya".',
+        'catatan.max'         => 'Catatan maksimal 500 karakter.',
+        'foto.image'          => 'File bukti harus berupa gambar.',
+        'foto.mimes'          => 'Foto bukti harus berformat jpg, jpeg, png, atau webp.',
+        'foto.max'            => 'Ukuran foto bukti maksimal 5 MB.',
+    ]);
+
+    if ($validator->fails()) {
+        return response()->json([
+            'success' => false,
+            'message' => $validator->errors()->first(),
+            'errors'  => $validator->errors(),
+        ], 422);
+    }
+
+    $hasil = DB::transaction(function () use ($id, $idPetugas, $request) {
+        $p = B3Pendaftaran::lockForUpdate()->find($id);
+
+        if (! $p || ! $this->tugasQuery($idPetugas)->whereKey($p->id)->exists()) {
+            return ['kode' => 404, 'pesan' => 'Data penjemputan tidak ditemukan.'];
+        }
+
+        $boleh = [
+            B3Pendaftaran::TERDAFTAR,
+            B3Pendaftaran::DIJADWALKAN,
+            B3Pendaftaran::TIDAK_ADA_DI_TEMPAT,
+        ];
+        if (! in_array($p->status, $boleh, true)) {
+            return ['kode' => 409, 'pesan' => 'Data sudah dijemput atau diproses admin, tidak bisa ditandai tidak ada.'];
+        }
+
+        $fotoPath = $p->foto_bukti;
+        if ($foto = $request->file('foto')) {
+            $nama = 'b3_' . $p->id . '_tidakada_' . now()->format('YmdHis') . '.' . ($foto->guessExtension() ?: 'jpg');
+            $foto->move($this->uploadDir('b3'), $nama);
+            if ($p->foto_bukti) {
+                @unlink($this->uploadDir($p->foto_bukti));
+            }
+            $fotoPath = 'b3/' . $nama;
+        }
+
+        $p->forceFill([
+            'status'            => B3Pendaftaran::TIDAK_ADA_DI_TEMPAT,
+            'id_petugas'        => $idPetugas,
+            'alasan_tidak_ada'  => $request->input('alasan'),
+            'catatan_tidak_ada' => $request->filled('catatan') ? trim($request->input('catatan')) : null,
+            'tgl_tidak_ada'     => now(),
+            'foto_bukti'        => $fotoPath,
+        ])->save();
+
+        return ['kode' => 200, 'data' => $p->fresh(['items', 'masyarakat', 'pns', 'desa'])];
+    });
+
+    if ($hasil['kode'] !== 200) {
+        return response()->json(['success' => false, 'message' => $hasil['pesan']], $hasil['kode']);
+    }
+
+    return response()->json([
+        'success' => true,
+        'message' => 'Berhasil ditandai tidak ada di tempat',
+        'data'    => $this->formatTugas($hasil['data']),
+    ], 200);
+    }
     public function riwayat(Request $request)
     {
         $idPetugas = $this->idPetugas($request);
@@ -417,11 +514,11 @@ class B3PetugasController extends Controller
             return response()->json(['success' => false, 'message' => 'Tidak ada rute aktif.'], 422);
         }
 
-        $sisa = $tugas->whereNotIn('status', self::SUDAH_DIJEMPUT)->count();
+        $sisa = $tugas->whereNotIn('status', self::SUDAH_DITANGANI)->count();
         if ($sisa > 0) {
             return response()->json([
                 'success' => false,
-                'message' => "Masih ada {$sisa} warga yang belum dijemput.",
+                'message' => "Masih ada {$sisa} warga yang belum dijemput atau ditandai tidak ada.",
             ], 409);
         }
 
