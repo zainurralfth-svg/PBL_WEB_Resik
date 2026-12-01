@@ -52,7 +52,7 @@ class B3Pendaftaran extends Model
         'alasan_tidak_sesuai',
         'foto_bukti',
         'alasan_tidak_ada',
-        'catatan_tidakada',
+        'catatan_tidak_ada',
         'tgl_tidakada',
     ];
 
@@ -66,7 +66,7 @@ class B3Pendaftaran extends Model
         'berat_verifikasi' => 'decimal:2',
         'tgl_dijadwalkan' => 'datetime',
         'tgl_dijemput' => 'datetime',
-        'tgl_tidakada' => 'datetime',
+        'tgl_tidak_ada' => 'datetime',
     ];
 
     /** B3Periode dibuat oleh temanmu; relasi ini baru dipakai kalau modelnya sudah ada. */
