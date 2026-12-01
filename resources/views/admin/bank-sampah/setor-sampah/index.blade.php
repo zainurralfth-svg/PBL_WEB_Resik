@@ -41,6 +41,11 @@
                     <i class="fas fa-filter"></i> Filter
                 </button>
 
+                <a href="{{ route('admin.bank-sampah.setor.export', request()->query()) }}"
+                    class="btn-filter btn-export-excel">
+                    <i class="fas fa-file-excel"></i> Export Excel
+                </a>
+
                 <button type="button" class="btn-filter reset" id="resetButton" style="display: none;"
                     onclick="window.location.href='{{ route('admin.bank-sampah.setor.index') }}'">
                     <i class="fas fa-undo"></i> Reset
