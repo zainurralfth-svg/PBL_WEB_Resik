@@ -51,13 +51,13 @@
                                 {{-- ✅ TOMBOL HAPUS GAMBAR (X) --}}
                                 <button type="button" id="remove-image-btn"
                                     style="position: absolute; top: -8px; right: -8px; 
-                       background: #dc3545; color: white; 
-                       border: 2px solid white; border-radius: 50%; 
-                       width: 26px; height: 26px; 
-                       cursor: pointer; display: flex; 
-                       align-items: center; justify-content: center;
-                       font-size: 18px; line-height: 1;
-                       box-shadow: 0 2px 4px rgba(0,0,0,0.2);"
+                                    background: #dc3545; color: white; 
+                                    border: 2px solid white; border-radius: 50%; 
+                                    width: 26px; height: 26px; 
+                                    cursor: pointer; display: flex; 
+                                    align-items: center; justify-content: center;
+                                    font-size: 18px; line-height: 1;
+                                    box-shadow: 0 2px 4px rgba(0,0,0,0.2);"
                                     title="Hapus foto">
                                     &times;
                                 </button>
@@ -107,6 +107,16 @@
                         @enderror
                     </div>
                 </div>
+
+                @if ($jenisSampah->kategori === 'b3')
+                <div class="form-group">
+                    <label>Status</label>
+                    <select name="aktif">
+                        <option value="1" {{ old('aktif', (int) $jenisSampah->aktif) == 1 ? 'selected' : '' }}>Aktif (muncul di form warga)</option>
+                        <option value="0" {{ old('aktif', (int) $jenisSampah->aktif) == 0 ? 'selected' : '' }}>Nonaktif</option>
+                    </select>
+                </div>
+                @endif
 
                 <!-- Tombol Aksi -->
                 <div class="form-actions">

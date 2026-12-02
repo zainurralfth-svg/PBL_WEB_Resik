@@ -12,6 +12,8 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\Rule;
+use Illuminate\Support\Facades\Validator;
+use Carbon\Carbon;
 
 /**
  * Tab "Periode" pada halaman B3: Penjemputan Berperiode.
@@ -131,6 +133,89 @@ class B3Controller extends Controller
     /**
      * Tugaskan petugas DLH ke satu periode (tombol "Tugaskan" pada tabel).
      */
+        /**
+     * Ubah tanggal periode (buka, tutup, jemput). Data lain tidak berubah.
+     */
+    public function update(Request $request, $id)
+    {
+        $this->pastikanBolehKelola();
+
+        $periode = B3Periode::with('desa')->findOrFail($id);
+
+        if ($periode->selesai_at) {
+            return back()->with('error', 'Periode yang sudah selesai tidak bisa diubah.');
+        }        if (in_array($periode->status, ['Ditutup', 'Selesai'], true)) {
+            return back()->with('error', 'Periode yang sudah ditutup tidak bisa diubah.');
+        }
+
+        $validator = Validator::make($request->all(), [
+            'tgl_buka'   => ['required', 'date'],
+            'tgl_tutup'  => ['required', 'date', 'after_or_equal:tgl_buka'],
+            'tgl_jemput' => ['required', 'date', 'after_or_equal:tgl_tutup'],
+        ], [
+            'tgl_buka.required'         => 'Tanggal buka wajib diisi.',
+            'tgl_tutup.required'        => 'Tanggal tutup wajib diisi.',
+            'tgl_jemput.required'       => 'Tanggal penjemputan wajib diisi.',
+            'tgl_tutup.after_or_equal'  => 'Tanggal tutup tidak boleh sebelum tanggal buka.',
+            'tgl_jemput.after_or_equal' => 'Tanggal penjemputan tidak boleh sebelum tanggal tutup.',
+        ]);
+
+        if ($validator->fails()) {
+            return back()->with('error', $validator->errors()->first());
+        }
+
+        $baru = [
+            'tgl_buka'   => Carbon::parse($request->input('tgl_buka'))->toDateString(),
+            'tgl_tutup'  => Carbon::parse($request->input('tgl_tutup'))->toDateString(),
+            'tgl_jemput' => Carbon::parse($request->input('tgl_jemput'))->toDateString(),
+        ];
+        $lama = [
+            'tgl_buka'   => $periode->tgl_buka->toDateString(),
+            'tgl_tutup'  => $periode->tgl_tutup->toDateString(),
+            'tgl_jemput' => $periode->tgl_jemput->toDateString(),
+        ];
+        $hariIni = now()->toDateString();
+
+        if ($baru === $lama) {
+            return back()->with('error', 'Tidak ada tanggal yang diubah.');
+        }
+
+        // Pendaftaran sudah berjalan: tanggal buka tidak boleh digeser
+        if ($lama['tgl_buka'] <= $hariIni && $baru['tgl_buka'] !== $lama['tgl_buka']) {
+            return back()->with('error', 'Tanggal buka tidak bisa diubah karena periode sudah dibuka.');
+        }
+
+        // Tanggal yang diubah tidak boleh mundur ke masa lalu
+        foreach (['tgl_buka', 'tgl_tutup', 'tgl_jemput'] as $kolom) {
+            if ($baru[$kolom] !== $lama[$kolom] && $baru[$kolom] < $hariIni) {
+                return back()->with('error', 'Tanggal baru tidak boleh sebelum hari ini.');
+            }
+        }
+
+        // Desa yang sama tidak boleh masuk dua periode dengan masa pendaftaran bertumpuk
+        $idDesa = $periode->desa->pluck('id_desa')->all();
+        $bentrok = B3Periode::whereNull('selesai_at')
+            ->where('id_periode', '!=', $periode->id_periode)
+            ->where('tgl_buka', '<', $baru['tgl_tutup'])
+            ->where('tgl_tutup', '>', $baru['tgl_buka'])
+            ->whereHas('desa', fn ($d) => $d->whereIn('desa.id_desa', $idDesa))
+            ->with(['desa' => fn ($d) => $d->whereIn('desa.id_desa', $idDesa)])
+            ->first();
+
+        if ($bentrok) {
+            return back()->with(
+                'error',
+                'Desa ' . $bentrok->desa->pluck('nama_desa')->join(', ')
+                . ' sudah masuk periode lain yang masa pendaftarannya bertumpuk.'
+            );
+        }
+
+        $periode->update($baru);
+
+        // TODO (fitur Notifikasi B3): beri tahu warga terdaftar dan petugas kalau tanggal jemput berubah.
+
+        return back()->with('success', 'Tanggal periode berhasil diubah.');
+    }
     public function tugaskan(Request $request, $id)
     {
         $this->pastikanBolehKelola();

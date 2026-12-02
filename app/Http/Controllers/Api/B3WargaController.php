@@ -11,6 +11,7 @@ use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
+use App\Models\JenisSampah;
 
 /**
  * API B3 untuk warga (aplikasi mobile).
@@ -125,7 +126,26 @@ class B3WargaController extends Controller
 
         return $this->kirim($this->formatDetail($b));
     }
+        /**
+     * GET /api/b3/jenis
+     * Jenis B3 yang aktif, untuk pilihan di form pendaftaran warga.
+     */
+    public function jenis()
+    {
+        $data = JenisSampah::b3()
+            ->where('aktif', true)
+            ->orderBy('jenis')
+            ->get()
+            ->map(fn ($j) => [
+                'id'     => $j->id_jenis_sampah,
+                'nama'   => $j->jenis,
+                'satuan' => $j->satuan,
+                'harga'  => (float) $j->harga,
+            ])
+            ->values();
 
+        return response()->json(['success' => true, 'status' => 'success', 'data' => $data]);
+    }
     /**
      * POST /api/b3
      * Pendaftaran B3 baru. Body JSON:
@@ -150,6 +170,16 @@ class B3WargaController extends Controller
 
         if ($v->fails()) {
             return $this->gagal('Validasi gagal', 422, $v->errors());
+        }
+
+        // Hanya jenis B3 yang aktif di tabel Jenis & Harga yang boleh didaftarkan
+        $namaValid = JenisSampah::b3()->where('aktif', true)->pluck('jenis')
+            ->map(fn ($n) => mb_strtolower(trim($n)))->all();
+
+        foreach ($request->items as $item) {
+            if (! in_array(mb_strtolower(trim($item['jenis_b3'])), $namaValid, true)) {
+                return $this->gagal('Jenis B3 "' . $item['jenis_b3'] . '" tidak tersedia', 422);
+            }
         }
 
         $pemilik = $request->filled('id_masyarakat')

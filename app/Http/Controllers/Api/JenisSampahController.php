@@ -15,7 +15,7 @@ class JenisSampahController extends Controller
     public function index()
     {
         try {
-            $jenisSampah = JenisSampah::orderBy('jenis', 'asc')->get()->map(function ($item) {
+            $jenisSampah = JenisSampah::umum()->orderBy('jenis', 'asc')->get()->map(function ($item) {
                 return [
                     'id_jenis_sampah' => $item->id_jenis_sampah,
                     'jenis' => $item->jenis,

@@ -1,7 +1,7 @@
 <?php
-
 namespace App\Http\Controllers\BankSampah;
 
+use App\Models\JenisSampah;
 use App\Http\Controllers\Controller;
 use App\Models\B3Pendaftaran;
 use App\Models\B3PendaftaranItem;
@@ -19,17 +19,6 @@ use Illuminate\Support\Facades\Schema;
  */
 class B3VerifikasiController extends Controller
 {
-    /** Tarif default B3 per item untuk menghitung imbalan / reward (Rp) */
-    protected array $tarifDefaultB3 = [
-        'lampu neon'       => 1500,
-        'lampu'            => 1500,
-        'kaleng cat'       => 2000,
-        'elektronik kecil' => 5000,
-        'elektronik'       => 5000,
-        'baterai'          => 500,
-        'aki'              => 10000,
-    ];
-
     public function index(Request $request)
     {
         /** @var \App\Models\Admin|null $admin */
@@ -128,6 +117,19 @@ class B3VerifikasiController extends Controller
 
             $inputItems = collect($request->input('items', []))->keyBy(fn ($row) => (int) ($row['id'] ?? 0));
             $totalImbalan = 0;
+                        // Ambil harga SEMUA item dulu. Kalau ada yang belum punya harga, batalkan sebelum menyimpan apa pun.
+            $tarif = [];
+            foreach ($pendaftaran->items as $item) {
+                $h = $item->harga_satuan > 0
+                    ? (float) $item->harga_satuan
+                    : $this->tarifDariTabel($item->jenis_b3);
+
+                if ($h === null) {
+                    return ['ok' => false, 'pesan' => 'Harga untuk jenis "' . $item->jenis_b3
+                        . '" belum diatur di Jenis & Harga (kategori B3).'];
+                }
+                $tarif[$item->id] = $h;
+            }
 
             foreach ($pendaftaran->items as $item) {
                 if ($inputItems->has($item->id)) {
@@ -136,9 +138,7 @@ class B3VerifikasiController extends Controller
                     $jumlahRiil = (int) ($item->jumlah_verifikasi ?? $item->jumlah_petugas ?? $item->jumlah);
                 }
 
-                $hargaSatuan = $item->harga_satuan > 0
-                    ? (float) $item->harga_satuan
-                    : $this->getTarifPerJenis(strtolower(trim($item->jenis_b3)));
+                $hargaSatuan = $tarif[$item->id];
                 $subtotal = $jumlahRiil * $hargaSatuan;
 
                 $item->update([
@@ -228,18 +228,13 @@ class B3VerifikasiController extends Controller
 
         return back()->with('success', 'Data ditandai Tidak sesuai. Warga akan melihat alasannya.');
     }
-
-    /**
-     * Estimasi tarif imbalan berdasarkan kata kunci nama barang B3.
-     */
-    protected function getTarifPerJenis(string $jenis): float
+    /** Harga satuan dari Jenis & Harga kategori B3; null kalau jenisnya tidak ada. */
+    protected function tarifDariTabel(string $nama): ?float
     {
-        foreach ($this->tarifDefaultB3 as $kunci => $tarif) {
-            if (str_contains($jenis, $kunci)) {
-                return (float) $tarif;
-            }
-        }
+        $jenis = JenisSampah::b3()
+            ->whereRaw('LOWER(TRIM(jenis)) = ?', [mb_strtolower(trim($nama))])
+            ->first();
 
-        return 1500.0;
+        return $jenis ? (float) $jenis->harga : null;
     }
 }

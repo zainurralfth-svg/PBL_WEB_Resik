@@ -24,6 +24,7 @@
 
         <form action="{{ route('admin.bank-sampah.jenis-sampah.store') }}" method="POST" enctype="multipart/form-data">
             @csrf
+            <input type="hidden" name="kategori" value="{{ old('kategori', $kategori) }}">
 
             <!-- Upload Gambar -->
             <div class="form-group full-width">

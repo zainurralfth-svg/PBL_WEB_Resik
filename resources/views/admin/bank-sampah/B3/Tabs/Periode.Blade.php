@@ -52,13 +52,14 @@
     /* Khusus tab Periode (melengkapi b3.css dan b3-pendaftaran.css) */
     .b3-toolbar{display:flex;justify-content:flex-end;margin:6px 0 16px}
     .b3-table--periode{min-width:900px}
-    .b3-table--periode th:nth-child(1){width:23%}
-    .b3-table--periode th:nth-child(2){width:13%}
-    .b3-table--periode th:nth-child(3){width:9%}
-    .b3-table--periode th:nth-child(4){width:11%}
-    .b3-table--periode th:nth-child(5){width:19%}
-    .b3-table--periode th:nth-child(6){width:11%}
-    .b3-table--periode th:nth-child(7){width:14%}
+    .b3-table--periode th:nth-child(1){width:21%}
+    .b3-table--periode th:nth-child(2){width:12%}
+    .b3-table--periode th:nth-child(3){width:8%}
+    .b3-table--periode th:nth-child(4){width:10%}
+    .b3-table--periode th:nth-child(5){width:17%}
+    .b3-table--periode th:nth-child(6){width:10%}
+    .b3-table--periode th:nth-child(7){width:10%}
+    .b3-table--periode th:nth-child(8){width:12%}
     .b3-table--periode th:nth-child(n+2),
     .b3-table--periode td:nth-child(n+2){text-align:center}
     .b3-table--periode tbody td{height:auto;padding:9px 14px;line-height:1.3}
@@ -67,6 +68,7 @@
     .b3-pill--ditutup{background:#fbeeb0;border:1px solid #b8a64a}
     .b3-pill--selesai{background:#e0e0e0;border:1px solid #888}
     .b3-pill{min-width:84px}
+    .b3-ubah{padding:3px 12px;font-size:.72rem;cursor:pointer;background:#fff;border:1px solid #555;border-radius:6px}
 </style>
 @endpush
 
@@ -92,6 +94,7 @@
                 <th>Terdaftar</th>
                 <th>Petugas DLH</th>
                 <th>Status</th>
+                <th>Aksi</th>
             </tr>
         </thead>
         <tbody>
@@ -128,10 +131,23 @@
                         @endif
                     </td>
                     <td><span class="b3-pill b3-pill--{{ strtolower($p->status) }}">{{ $p->status }}</span></td>
+                    <td>
+                        @if ($bisaKelola && in_array($p->status, ['Dijadwalkan', 'Dibuka'], true))
+                            <button type="button" class="b3-ubah"
+                                data-action="{{ $rute('admin.bank-sampah.b3.periode.update', $p->id_periode) }}"
+                                data-nama="{{ $wilayah }}"
+                                data-buka="{{ $p->tgl_buka->toDateString() }}"
+                                data-tutup="{{ $p->tgl_tutup->toDateString() }}"
+                                data-jemput="{{ $p->tgl_jemput->toDateString() }}"
+                                data-mulai="{{ $p->tgl_buka->lte(today()) ? '1' : '0' }}">Ubah tanggal</button>
+                        @else
+                            -
+                        @endif
+                    </td>
                 </tr>
             @empty
                 <tr>
-                    <td colspan="7" class="b3-kosong">
+                    <td colspan="8" class="b3-kosong">
                         Belum ada periode @if (request('q')) yang cocok dengan pencarian @endif.
                         @if ($bisaKelola) Klik "Buat Periode" untuk memulai. @endif
                     </td>
@@ -149,6 +165,7 @@
 
 @if ($bisaKelola)
     @include('admin.bank-sampah.B3.Modals.Buat-Periode')
+    @include('admin.bank-sampah.B3.Modals.Ubah-periode')
     {{-- Dialog "Tugaskan petugas" milik tab Pendaftaran dipakai ulang di sini --}}
     @include('admin.bank-sampah.B3.Modals.Tugaskan-Petugas')
 

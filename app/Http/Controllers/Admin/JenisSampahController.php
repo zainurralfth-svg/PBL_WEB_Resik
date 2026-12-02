@@ -10,14 +10,20 @@ use Illuminate\Validation\Rule;
 
 class JenisSampahController extends Controller
 {
-    public function index()
+    public function index(Request $request)
     {
-        // Ganti order by created_at dengan id
-        $jenisSampah = JenisSampah::orderBy('id_jenis_sampah', 'desc')->paginate(10);
-        return view('admin.bank-sampah.jenis-sampah.index', compact('jenisSampah'));
+        $kategori = $request->query('kategori') === 'b3' ? 'b3' : 'umum';
+
+        $jenisSampah = JenisSampah::where('kategori', $kategori)
+            ->orderBy('id_jenis_sampah', 'desc')
+            ->paginate(10)
+            ->withQueryString();
+
+    return view('admin.bank-sampah.jenis-sampah.index', compact('jenisSampah', 'kategori'));
+
     }
 
-    public function create()
+    public function create(Request $request)
     {
         $admin = Auth::guard('admin')->user();
 
@@ -26,7 +32,9 @@ class JenisSampahController extends Controller
                 ->with('error', '❌ Anda tidak memiliki izin untuk menambah jenis sampah!');
         }
 
-        return view('admin.bank-sampah.jenis-sampah.create');
+        $kategori = $request->query('kategori') === 'b3' ? 'b3' : 'umum';
+
+        return view('admin.bank-sampah.jenis-sampah.create', compact('kategori'));
     }
 
     public function store(Request $request)
@@ -42,9 +50,11 @@ class JenisSampahController extends Controller
 
         $validated = $request->validate([
             'gambar' => 'nullable|image|mimes:jpg,jpeg,png|max:10240',
-            'jenis' => ['required', 'string', 'max:100', 'unique:jenis_sampah,jenis'],
+            'jenis' => ['required', 'string', 'max:100',
+                Rule::unique('jenis_sampah', 'jenis')->where('kategori', $request->input('kategori'))],
             'satuan' => 'required|in:Kg,Lt,Pcs,Pack,Lusin',
             'harga' => 'required|numeric|min:0',
+            'kategori' => ['required', Rule::in(['umum', 'b3'])],
         ], [
             'jenis.unique' => 'Jenis sampah sudah ada.',
             'jenis.required' => 'Nama jenis sampah wajib diisi.',
@@ -78,7 +88,7 @@ class JenisSampahController extends Controller
 
         JenisSampah::create($validated);
 
-        return redirect()->route('admin.bank-sampah.jenis-sampah.index')
+        return redirect()->route('admin.bank-sampah.jenis-sampah.index', ['kategori' => $validated['kategori']])
             ->with('success', 'Jenis sampah berhasil ditambahkan!');
     }
 
@@ -111,9 +121,13 @@ class JenisSampahController extends Controller
         $validated = $request->validate([
             'gambar' => 'nullable|image|mimes:jpg,jpeg,png|max:10240',
             'jenis' => ['required', 'string', 'max:100',
-                Rule::unique('jenis_sampah', 'jenis')->ignore($id, 'id_jenis_sampah')],
+                Rule::unique('jenis_sampah', 'jenis')
+                    ->where('kategori', $jenisSampah->kategori)
+                    ->ignore($id, 'id_jenis_sampah')],
             'satuan' => 'required|in:Kg,Lt,Pcs,Pack,Lusin',
             'harga' => 'required|numeric|min:0',
+            'kategori' => ['required', Rule::in(['umum', 'b3'])],
+            'aktif' => 'nullable|in:0,1',
         ], [
             'jenis.unique' => 'Jenis sampah sudah ada.',
         ]);
@@ -159,7 +173,7 @@ class JenisSampahController extends Controller
 
         $jenisSampah->update($validated);
 
-        return redirect()->route('admin.bank-sampah.jenis-sampah.index')
+        return redirect()->route('admin.bank-sampah.jenis-sampah.index', ['kategori' => $jenisSampah->kategori])
             ->with('success', 'Jenis sampah berhasil diperbarui!');
     }
 
@@ -181,6 +195,11 @@ class JenisSampahController extends Controller
             if (file_exists($file)) {
                 unlink($file);
             }
+        }
+
+        if ($jenisSampah->kategori === 'b3'
+            && \App\Models\B3PendaftaranItem::where('jenis_b3', $jenisSampah->jenis)->exists()) {
+            return redirect()->back()->with('error', 'Jenis B3 ini sudah dipakai pendaftaran. Nonaktifkan saja, jangan dihapus.');
         }
 
         $jenisSampah->delete();
