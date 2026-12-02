@@ -116,6 +116,29 @@
     background: var(--dark-green);
 }
 
+.btn-filter.btn-export-excel {
+    box-sizing: border-box;
+    height: 38px;
+    min-height: 38px;
+    padding: 0 0.9rem;
+    background: #dbeafe;
+    color: #1d4ed8;
+    font-size: 0.85rem;
+    line-height: 1;
+    text-decoration: none;
+    white-space: nowrap;
+}
+
+.btn-filter.btn-export-excel:hover {
+    background: #bfdbfe;
+    color: #1e40af;
+}
+
+.btn-filter.btn-export-excel:focus-visible {
+    outline: 2px solid #2563eb;
+    outline-offset: 2px;
+}
+
 .btn-filter.reset {
     background: #6c757d;
 }
@@ -646,6 +669,11 @@
         height: 44px; /* TAMBAH BARIS INI - lebih besar untuk mobile */
         font-size: 0.95rem; /* TAMBAH BARIS INI */
         justify-content: center;
+    }
+
+    .btn-filter.btn-export-excel {
+        height: 44px;
+        min-height: 44px;
     }
 
     .data-table {

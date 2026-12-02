@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\JenisSampah;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Validation\Rule;
 
 class JenisSampahController extends Controller
 {
@@ -37,11 +38,26 @@ class JenisSampahController extends Controller
                 ->with('error', '❌ Anda tidak memiliki izin untuk menambah jenis sampah!');
         }
 
+        $request->merge(['jenis' => trim((string) $request->input('jenis'))]);
+
         $validated = $request->validate([
             'gambar' => 'nullable|image|mimes:jpg,jpeg,png|max:10240',
-            'jenis' => 'required|string|max:100',
+            'jenis' => ['required', 'string', 'max:100', 'unique:jenis_sampah,jenis'],
             'satuan' => 'required|in:Kg,Lt,Pcs,Pack,Lusin',
             'harga' => 'required|numeric|min:0',
+        ], [
+            'jenis.unique' => 'Jenis sampah sudah ada.',
+            'jenis.required' => 'Nama jenis sampah wajib diisi.',
+            'jenis.max' => 'Nama jenis sampah maksimal 100 karakter.',
+            'satuan.required' => 'Satuan wajib dipilih.',
+            'satuan.in' => 'Satuan tidak valid.',
+            'harga.required' => 'Harga wajib diisi.',
+            'harga.numeric' => 'Harga harus berupa angka.',
+            'harga.min' => 'Harga minimal Rp 1.',
+            'harga.max' => 'Harga maksimal Rp 1.000.000 per satuan.',
+            'gambar.image' => 'File harus berupa gambar.',
+            'gambar.mimes' => 'Gambar harus berformat JPG, JPEG, atau PNG.',
+            'gambar.max' => 'Ukuran gambar maksimal 10 MB.',
         ]);
 
         if ($request->hasFile('gambar')) {
@@ -49,25 +65,13 @@ class JenisSampahController extends Controller
             $file = $request->file('gambar');
             $fileName = time() . '_' . uniqid() . '.' . $file->getClientOriginalExtension();
 
-            if (app()->environment('production')) {
+            $destination = $this->uploadDir('jenis-sampah');
 
-                $destination = base_path('../public_html/uploads/jenis-sampah');
-
-                if (!file_exists($destination)) {
-                    mkdir($destination, 0755, true);
-                }
-
-                $file->move($destination, $fileName);
-            } else {
-
-                $destination = base_path('../public_html/uploads/jenis-sampah');
-
-                if (!file_exists($destination)) {
-                    mkdir($destination, 0755, true);
-                }
-
-                $file->move($destination, $fileName);
+            if (!file_exists($destination)) {
+                mkdir($destination, 0755, true);
             }
+
+            $file->move($destination, $fileName);
 
             $validated['gambar'] = 'jenis-sampah/' . $fileName;
         }
@@ -102,24 +106,23 @@ class JenisSampahController extends Controller
 
         $jenisSampah = JenisSampah::findOrFail($id);
 
+        $request->merge(['jenis' => trim((string) $request->input('jenis'))]);
+
         $validated = $request->validate([
             'gambar' => 'nullable|image|mimes:jpg,jpeg,png|max:10240',
-            'jenis' => 'required|string|max:100',
+            'jenis' => ['required', 'string', 'max:100',
+                Rule::unique('jenis_sampah', 'jenis')->ignore($id, 'id_jenis_sampah')],
             'satuan' => 'required|in:Kg,Lt,Pcs,Pack,Lusin',
             'harga' => 'required|numeric|min:0',
+        ], [
+            'jenis.unique' => 'Jenis sampah sudah ada.',
         ]);
 
         if ($request->input('remove_current_image') == '1') {
 
             if ($jenisSampah->gambar) {
 
-                if (app()->environment('production')) {
-
-                    $oldFile = base_path('../public_html/uploads/' . $jenisSampah->gambar);
-                } else {
-
-                    $oldFile = storage_path('app/public/' . $jenisSampah->gambar);
-                }
+                $oldFile = $this->uploadDir($jenisSampah->gambar);
 
                 if (file_exists($oldFile)) {
                     unlink($oldFile);
@@ -133,13 +136,7 @@ class JenisSampahController extends Controller
 
             if ($jenisSampah->gambar) {
 
-                if (app()->environment('production')) {
-
-                    $oldFile = base_path('../public_html/uploads/' . $jenisSampah->gambar);
-                } else {
-
-                    $oldFile = storage_path('app/public/' . $jenisSampah->gambar);
-                }
+                $oldFile = $this->uploadDir($jenisSampah->gambar);
 
                 if (file_exists($oldFile)) {
                     unlink($oldFile);
@@ -149,25 +146,13 @@ class JenisSampahController extends Controller
             $file = $request->file('gambar');
             $fileName = time() . '_' . uniqid() . '.' . $file->getClientOriginalExtension();
 
-            if (app()->environment('production')) {
+            $destination = $this->uploadDir('jenis-sampah');
 
-                $destination = base_path('../public_html/uploads/jenis-sampah');
-
-                if (!file_exists($destination)) {
-                    mkdir($destination, 0755, true);
-                }
-
-                $file->move($destination, $fileName);
-            } else {
-
-                $destination = storage_path('app/public/jenis-sampah');
-
-                if (!file_exists($destination)) {
-                    mkdir($destination, 0755, true);
-                }
-
-                $file->move($destination, $fileName);
+            if (!file_exists($destination)) {
+                mkdir($destination, 0755, true);
             }
+
+            $file->move($destination, $fileName);
 
             $validated['gambar'] = 'jenis-sampah/' . $fileName;
         }
@@ -191,13 +176,7 @@ class JenisSampahController extends Controller
 
         if ($jenisSampah->gambar) {
 
-            if (app()->environment('production')) {
-
-                $file = base_path('../public_html/uploads/' . $jenisSampah->gambar);
-            } else {
-
-                $file = storage_path('app/public/' . $jenisSampah->gambar);
-            }
+            $file = $this->uploadDir($jenisSampah->gambar);
 
             if (file_exists($file)) {
                 unlink($file);

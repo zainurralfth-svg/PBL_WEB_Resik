@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\BankSampah;
 
+use App\Exports\SetorExport;
 use App\Http\Controllers\Controller;
 use App\Models\TransaksiSetor;
 use App\Models\JenisSampah;
@@ -14,85 +15,13 @@ use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Auth;
+use Maatwebsite\Excel\Facades\Excel;
 
 class SetorController extends Controller
 {
     public function index(Request $request)
     {
-        $query = TransaksiSetor::with(['masyarakat.desa.kecamatan', 'pns.dinas', 'pns.desa.kecamatan', 'jenisSampah', 'petugas'])
-            ->orderBy('tanggal_transaksi', 'desc');
-
-        // ✅ FILTER OTOMATIS UNTUK SUB ADMIN DESA
-        /** @var \App\Models\Admin|null $admin */
-        $admin = Auth::guard('admin')->user();
-        if ($admin && $admin->isSubAdminDesa() && $admin->id_desa) {
-
-            // ✅ AMBIL SEMUA ID PETUGAS YANG BERASAL DARI DESA INI
-            $petugasIds = \App\Models\Petugas::where('level', 'bank_sampah_' . $admin->id_desa)
-                ->pluck('id_petugas')
-                ->toArray();
-
-            $query->where(function ($q) use ($admin, $petugasIds) {
-                $q->whereHas('masyarakat.desa', function ($sub) use ($admin) {
-                    $sub->where('id_desa', $admin->id_desa);
-                })
-                    ->orWhereHas('pns.desa', function ($sub) use ($admin) {
-                        $sub->where('id_desa', $admin->id_desa);
-                    })
-                    // ✅ TAMBAHKAN INI: Tampilkan juga jika petugas yang memproses adalah dari desa ini
-                    ->orWhereIn('id_petugas', $petugasIds);
-            });
-        }
-
-        // Filter Pencarian
-        if ($request->filled('search')) {
-            $keyword = $request->search;
-            $query->where(function ($q) use ($keyword) {
-                $q->whereHas('masyarakat', function ($sub) use ($keyword) {
-                    $sub->where('nama', 'like', '%' . $keyword . '%');
-                })
-                    ->orWhereHas('pns', function ($sub) use ($keyword) {
-                        $sub->where('nama', 'like', '%' . $keyword . '%');
-                    })
-                    ->orWhereHas('petugas', function ($sub) use ($keyword) {
-                        $sub->where('nama_lengkap', 'like', '%' . $keyword . '%');
-                    })
-                    ->orWhereHas('jenisSampah', function ($sub) use ($keyword) {
-                        $sub->where('jenis', 'like', '%' . $keyword . '%');
-                    });
-            });
-        } // ✅ FIX 1: Closing brace untuk if search
-
-        // Filter Bulan
-        if ($request->filled('bulan')) {
-            $query->whereMonth('tanggal_transaksi', $request->bulan);
-        }
-
-        // Filter Tahun
-        if ($request->filled('tahun')) {
-            $query->whereYear('tanggal_transaksi', $request->tahun);
-        }
-
-        // Filter Kecamatan
-        if ($request->filled('kecamatan_id')) {
-            $query->whereHas('masyarakat.desa', function ($q) use ($request) {
-                $q->where('id_kecamatan', $request->kecamatan_id);
-            });
-        }
-
-        // Filter Desa (untuk Masyarakat)
-        if ($request->filled('desa_id')) {
-            $query->whereHas('masyarakat.desa', function ($q) use ($request) {
-                $q->where('id_desa', $request->desa_id);
-            });
-        }
-
-        // Filter Dinas (untuk PNS)
-        if ($request->filled('dinas_id')) {
-            $query->whereHas('pns', function ($q) use ($request) {
-                $q->where('id_dinas', $request->dinas_id);
-            });
-        }
+        $query = $this->filteredQuery($request);
 
         // Pagination & Statistik
         $setorData = $query->paginate(15);
@@ -163,6 +92,84 @@ class SetorController extends Controller
         ));
     }
 
+    public function export(Request $request)
+    {
+        $setorData = $this->filteredQuery($request)->get();
+        $namaFile = 'data-setor-' . now()->format('Y-m-d') . '.xlsx';
+
+        return Excel::download(new SetorExport($setorData), $namaFile);
+    }
+
+    private function filteredQuery(Request $request)
+    {
+        $query = TransaksiSetor::with(['masyarakat.desa.kecamatan', 'pns.dinas', 'pns.desa.kecamatan', 'jenisSampah', 'petugas'])
+            ->orderBy('tanggal_transaksi', 'desc');
+
+        /** @var \App\Models\Admin|null $admin */
+        $admin = Auth::guard('admin')->user();
+        if ($admin && $admin->isSubAdminDesa() && $admin->id_desa) {
+            $petugasIds = \App\Models\Petugas::where('level', 'bank_sampah_' . $admin->id_desa)
+                ->pluck('id_petugas')
+                ->toArray();
+
+            $query->where(function ($q) use ($admin, $petugasIds) {
+                $q->whereHas('masyarakat.desa', function ($sub) use ($admin) {
+                    $sub->where('id_desa', $admin->id_desa);
+                })
+                    ->orWhereHas('pns.desa', function ($sub) use ($admin) {
+                        $sub->where('id_desa', $admin->id_desa);
+                    })
+                    ->orWhereIn('id_petugas', $petugasIds);
+            });
+        }
+
+        if ($request->filled('search')) {
+            $keyword = $request->search;
+            $query->where(function ($q) use ($keyword) {
+                $q->whereHas('masyarakat', function ($sub) use ($keyword) {
+                    $sub->where('nama', 'like', '%' . $keyword . '%');
+                })
+                    ->orWhereHas('pns', function ($sub) use ($keyword) {
+                        $sub->where('nama', 'like', '%' . $keyword . '%');
+                    })
+                    ->orWhereHas('petugas', function ($sub) use ($keyword) {
+                        $sub->where('nama_lengkap', 'like', '%' . $keyword . '%');
+                    })
+                    ->orWhereHas('jenisSampah', function ($sub) use ($keyword) {
+                        $sub->where('jenis', 'like', '%' . $keyword . '%');
+                    });
+            });
+        }
+
+        if ($request->filled('bulan')) {
+            $query->whereMonth('tanggal_transaksi', $request->bulan);
+        }
+
+        if ($request->filled('tahun')) {
+            $query->whereYear('tanggal_transaksi', $request->tahun);
+        }
+
+        if ($request->filled('kecamatan_id')) {
+            $query->whereHas('masyarakat.desa', function ($q) use ($request) {
+                $q->where('id_kecamatan', $request->kecamatan_id);
+            });
+        }
+
+        if ($request->filled('desa_id')) {
+            $query->whereHas('masyarakat.desa', function ($q) use ($request) {
+                $q->where('id_desa', $request->desa_id);
+            });
+        }
+
+        if ($request->filled('dinas_id')) {
+            $query->whereHas('pns', function ($q) use ($request) {
+                $q->where('id_dinas', $request->dinas_id);
+            });
+        }
+
+        return $query;
+    }
+
     public function detail($id): JsonResponse
     {
         // ✅ TAMBAHKAN 'pns.desa.kecamatan'
@@ -183,9 +190,14 @@ class SetorController extends Controller
         }
 
         $validated = $request->validate([
-            'berat' => 'required|numeric|min:0.1',
+            'berat' => 'required|numeric|min:0.1|max:1000',
             'catatan_koreksi' => 'required|string|max:255',
-        ]);
+        ], [
+                'berat.required' => 'Berat wajib diisi.',
+                'berat.numeric'  => 'Berat harus berupa angka.',
+                'berat.min'      => 'Berat minimal 0,1 kg.',
+                'berat.max'      => 'Berat maksimal 1000 kg.',
+            ]);
 
         $beratLama = $transaksi->berat;
         $beratBaru = $validated['berat'];
@@ -245,8 +257,13 @@ class SetorController extends Controller
             'id_masyarakat'   => 'nullable|exists:masyarakat,id_masyarakat',
             'id_pns'          => 'nullable|exists:pns,id_pns',
             'id_jenis_sampah' => 'required|exists:jenis_sampah,id_jenis_sampah',
-            'berat'           => 'required|numeric|min:0.1',
-        ]);
+            'berat' => 'required|numeric|min:0.1|max:1000',
+        ], [
+                'berat.required' => 'Berat wajib diisi.',
+                'berat.numeric'  => 'Berat harus berupa angka.',
+                'berat.min'      => 'Berat minimal 0,1 kg.',
+                'berat.max'      => 'Berat maksimal 1000 kg.',
+          ]);
 
         // Validasi: Harus ada salah satu
         if (empty($validated['id_masyarakat']) && empty($validated['id_pns'])) {

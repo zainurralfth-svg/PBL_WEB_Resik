@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Tps;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 
 class TpsController extends Controller
 {
@@ -41,20 +42,23 @@ class TpsController extends Controller
     public function store(Request $request)
     {
         $validated = $request->validate([
-            'nama_tps' => 'required|string|max:150',
+            'nama_tps' => ['required', 'string', 'max:150', Rule::unique('tps', 'nama_tps')],
             'lokasi' => [
                 'required',
                 'string',
                 'max:255',
                 'regex:/^-?\d+(\.\d+)?,-?\d+(\.\d+)?$/',
+                Rule::unique('tps', 'lokasi'),
             ],
             'alamat' => 'required|string',
             'kapasitas' => 'nullable|string|max:20',
             'keterangan' => 'nullable|string',
         ], [
             'nama_tps.required' => 'Nama TPS wajib diisi.',
+            'nama_tps.unique' => 'Nama TPS sudah digunakan.',
             'lokasi.required' => 'Koordinat GPS wajib diisi.',
             'lokasi.regex' => 'Format koordinat tidak valid. Gunakan titik koordinat yang benar',
+            'lokasi.unique' => 'Lokasi TPS sudah digunakan.',
             'alamat.required' => 'Alamat Lengkap wajib diisi.',
             'kapasitas.string' => 'Kapasitas harus berupa angka & teks.',
         ]);
@@ -71,15 +75,23 @@ class TpsController extends Controller
     public function update(Request $request, $id)
 {
     $validated = $request->validate([
-        'nama_tps' => 'required|string|max:150',
-        'lokasi'   => 'required|string|max:255|regex:/^-?\d+(\.\d+)?,-?\d+(\.\d+)?$/',
+        'nama_tps' => ['required', 'string', 'max:150', Rule::unique('tps', 'nama_tps')->ignore($id, 'id_tps')],
+        'lokasi'   => [
+            'required',
+            'string',
+            'max:255',
+            'regex:/^-?\d+(\.\d+)?,-?\d+(\.\d+)?$/',
+            Rule::unique('tps', 'lokasi')->ignore($id, 'id_tps'),
+        ],
         'alamat'   => 'required|string',
         'kapasitas' => 'nullable|string|max:20', // DI DATABASE VARCHAR, JANGAN PAKE INTEGER
         'keterangan'=> 'nullable|string',
     ], [
         'nama_tps.required' => 'Nama TPS wajib diisi.',
+        'nama_tps.unique' => 'Nama TPS sudah digunakan.',
         'lokasi.required'   => 'Lokasi koordinat wajib diisi.',
         'lokasi.regex' => 'Format koordinat tidak valid. Gunakan titik koordinat yang benar',
+        'lokasi.unique' => 'Lokasi TPS sudah digunakan.',
         'alamat.required'   => 'Alamat wajib diisi.',
     ]);
 

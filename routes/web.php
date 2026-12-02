@@ -27,6 +27,7 @@ use App\Http\Controllers\BankSampah\PenjemputanController;
 use App\Http\Controllers\BankSampah\B3Controller;
 use App\Http\Controllers\BankSampah\B3PendaftaranController;
 use App\Http\Controllers\BankSampah\B3VerifikasiController;
+use App\Http\Controllers\BankSampah\B3RekapController;
 use App\Http\Controllers\BankSampah\SetorController;
 
 /*
@@ -217,11 +218,13 @@ Route::prefix('admin')->name('admin.')->group(function () {
                     ->whereNumber('id')
                     ->name('verifikasi.tidak-sesuai');
                 Route::view('/rekap', 'admin.bank-sampah.B3.Index', ['tab' => 'rekap'])->name('rekap.index');
+                Route::get('/rekap/export', [B3RekapController::class, 'export'])->name('rekap.export');
             });
 
             // ── Setor Sampah ──
             Route::prefix('setor')->name('setor.')->group(function () {
                 Route::get('/', [SetorController::class, 'index'])->name('index');
+                Route::get('/export', [SetorController::class, 'export'])->name('export');
                 Route::get('/{id}', [SetorController::class, 'detail'])->name('detail');
                 Route::post('/', [SetorController::class, 'store'])->name('store');
                 Route::put('/{id}', [SetorController::class, 'update'])->name('update');
