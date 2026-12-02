@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use Illuminate\Validation\Rule;
 use App\Http\Controllers\Controller;
 use App\Models\Masyarakat;
 use App\Models\Pns;
@@ -120,7 +121,7 @@ class SetorController extends Controller
             'id_masyarakat' => 'nullable|integer|exists:masyarakat,id_masyarakat',
             'id_pns' => 'nullable|integer|exists:pns,id_pns',
             'id_petugas' => 'required|integer|exists:petugas,id_petugas',
-            'id_jenis_sampah' => 'required|integer|exists:jenis_sampah,id_jenis_sampah',
+            'id_jenis_sampah' => ['required', 'integer', Rule::exists('jenis_sampah', 'id_jenis_sampah')->where('kategori', 'umum')],
             'berat' => 'required|numeric|min:0.1|max:1000',
             'tanggal_transaksi' => 'nullable|date',
         ], [

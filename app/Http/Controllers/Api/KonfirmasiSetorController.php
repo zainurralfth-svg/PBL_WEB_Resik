@@ -64,7 +64,7 @@ class KonfirmasiSetorController extends Controller
     public function getJenisSampah()
     {
         try {
-            $jenis = JenisSampah::orderBy('jenis', 'asc')->get()->map(function ($item) {
+            $jenis = JenisSampah::umum()->orderBy('jenis', 'asc')->get()->map(function ($item) {
                 return [
                     'id_jenis_sampah' => $item->id_jenis_sampah,
                     'jenis' => $item->jenis,

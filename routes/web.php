@@ -208,6 +208,9 @@ Route::prefix('admin')->name('admin.')->group(function () {
                 Route::post('/periode/{id}/tugaskan', [B3Controller::class, 'tugaskan'])
                     ->whereNumber('id')
                     ->name('periode.tugaskan');
+                Route::put('/periode/{id}', [B3Controller::class, 'update'])
+                    ->whereNumber('id')
+                    ->name('periode.update');
 
                 // Tab Verifikasi
                 Route::get('/verifikasi', [B3VerifikasiController::class, 'index'])->name('verifikasi.index');

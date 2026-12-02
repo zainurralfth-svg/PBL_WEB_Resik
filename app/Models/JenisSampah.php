@@ -10,15 +10,29 @@ class JenisSampah extends Model
     protected $primaryKey = 'id_jenis_sampah';
     public $timestamps = false; // Karena di screenshot tidak ada created_at/updated_at
 
-    protected $fillable = [
+        protected $fillable = [
         'jenis',
         'satuan',
         'harga',
         'gambar',
+        'kategori',
+        'aktif',
     ];
 
-    // ✅ Otomatis convert 'harga' jadi angka desimal saat dibaca
     protected $casts = [
         'harga' => 'decimal:2',
+        'aktif' => 'boolean',
     ];
+
+    /** Sampah bank sampah biasa (alur setor/penjemputan). */
+    public function scopeUmum($query)
+    {
+        return $query->where('kategori', 'umum');
+    }
+
+    /** Barang B3 (alur penjemputan berperiode). */
+    public function scopeB3($query)
+    {
+        return $query->where('kategori', 'b3');
+    }
 }

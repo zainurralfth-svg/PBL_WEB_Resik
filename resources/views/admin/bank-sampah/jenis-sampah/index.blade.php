@@ -23,7 +23,7 @@
         <div class="content-header">
             <h2 class="page-title">Daftar Jenis & Harga Sampah</h2>
             @if (auth()->guard('admin')->user()->isSuperAdmin())
-                <a href="{{ route('admin.bank-sampah.jenis-sampah.create') }}" class="btn-add">
+                <a href="{{ route('admin.bank-sampah.jenis-sampah.create', ['kategori' => $kategori]) }}" class="btn-add">
                     <i class="fas fa-plus"></i> Tambah
                 </a>
             @endif
@@ -31,6 +31,16 @@
 
         {{-- 3. GARIS HIJAU --}}
         <div class="green-divider"></div>
+
+                <div style="display:flex;gap:8px;margin:12px 0">
+            @foreach (['umum' => 'Sampah Umum', 'b3' => 'Sampah B3'] as $k => $label)
+                <a href="{{ route('admin.bank-sampah.jenis-sampah.index', ['kategori' => $k]) }}"
+                    style="padding:6px 16px;border-radius:999px;text-decoration:none;font-size:.85rem;border:1px solid #2e8b57;
+                    {{ $kategori === $k ? 'background:#2e8b57;color:#fff' : 'background:#fff;color:#2e8b57' }}">
+                    {{ $label }}
+                </a>
+            @endforeach
+        </div>
 
         {{-- Tabel tetap sama di bawah --}}
 
@@ -60,7 +70,12 @@
                                     <span class="text-muted">-</span>
                                @endif
                             </td>
-                            <td>{{ $item->jenis }}</td>
+                            <td>
+                                {{ $item->jenis }}
+                                @if (! $item->aktif)
+                                    <span style="font-size:.7rem;color:#8a1f1a">(nonaktif)</span>
+                                @endif
+                            </td>
                             <td>{{ $item->satuan }}</td>
                             <td><strong>Rp {{ number_format($item->harga, 0, ',', '.') }}</strong></td>
                             <td>
