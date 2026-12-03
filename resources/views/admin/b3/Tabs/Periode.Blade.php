@@ -124,7 +124,7 @@
                             {{ $p->petugas->nama_lengkap }}
                         @elseif ($bisaKelola)
                             <button type="button" class="b3-tugaskan"
-                                data-action="{{ $rute('admin.bank-sampah.b3.periode.tugaskan', $p->id_periode) }}"
+                                data-action="{{ $rute('admin.b3.periode.tugaskan', $p->id_periode) }}"
                                 data-nama="{{ $wilayah }}">Tugaskan</button>
                         @else
                             -
@@ -134,7 +134,7 @@
                     <td>
                         @if ($bisaKelola && in_array($p->status, ['Dijadwalkan', 'Dibuka'], true))
                             <button type="button" class="b3-ubah"
-                                data-action="{{ $rute('admin.bank-sampah.b3.periode.update', $p->id_periode) }}"
+                                data-action="{{ $rute('admin.b3.periode.update', $p->id_periode) }}"
                                 data-nama="{{ $wilayah }}"
                                 data-buka="{{ $p->tgl_buka->toDateString() }}"
                                 data-tutup="{{ $p->tgl_tutup->toDateString() }}"
@@ -164,10 +164,9 @@
 </div>
 
 @if ($bisaKelola)
-    @include('admin.bank-sampah.B3.Modals.Buat-Periode')
-    @include('admin.bank-sampah.B3.Modals.Ubah-periode')
-    {{-- Dialog "Tugaskan petugas" milik tab Pendaftaran dipakai ulang di sini --}}
-    @include('admin.bank-sampah.B3.Modals.Tugaskan-Petugas')
+    @include('admin.b3.modals.buat-periode')
+    @include('admin.b3.modals.ubah-periode')
+    @include('admin.b3.modals.tugaskan-petugas')
 
     @push('scripts')
         <script src="{{ asset('js/b3-pendaftaran.js?v=' . time()) }}"></script>
