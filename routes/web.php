@@ -26,9 +26,8 @@ use App\Http\Controllers\BankSampah\PenarikanController;
 use App\Http\Controllers\BankSampah\PenjemputanController;
 use App\Http\Controllers\BankSampah\B3Controller;
 use App\Http\Controllers\BankSampah\B3PendaftaranController;
-use App\Http\Controllers\BankSampah\B3VerifikasiController;
-use App\Http\Controllers\BankSampah\B3RekapController;
 use App\Http\Controllers\BankSampah\SetorController;
+
 
 /*
 |--------------------------------------------------------------------------
@@ -211,6 +210,7 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::prefix('b3')->name('b3.')->group(function () {
             // Tab Pendaftaran
             Route::get('/pendaftaran', [B3PendaftaranController::class, 'index'])->name('pendaftaran.index');
+            Route::get('/pendaftaran/export', [B3PendaftaranController::class, 'export'])->name('pendaftaran.export');
             Route::post('/pendaftaran/{id}/tugaskan', [B3PendaftaranController::class, 'tugaskan'])
                 ->whereNumber('id')
                 ->name('pendaftaran.tugaskan');
@@ -224,19 +224,6 @@ Route::prefix('admin')->name('admin.')->group(function () {
             Route::put('/periode/{id}', [B3Controller::class, 'update'])
                 ->whereNumber('id')
                 ->name('periode.update');
-
-            // Tab Verifikasi
-            Route::get('/verifikasi', [B3VerifikasiController::class, 'index'])->name('verifikasi.index');
-            Route::post('/verifikasi/{id}', [B3VerifikasiController::class, 'simpan'])
-                ->whereNumber('id')
-                ->name('verifikasi.simpan');
-            Route::post('/verifikasi/{id}/tidak-sesuai', [B3VerifikasiController::class, 'tidakSesuai'])
-                ->whereNumber('id')
-                ->name('verifikasi.tidak-sesuai');
-
-            // Tab Rekap
-            Route::get('/rekap', [B3RekapController::class, 'index'])->name('rekap.index');
-            Route::get('/rekap/export', [B3RekapController::class, 'export'])->name('rekap.export');
         });
 
         Route::get('/notifications/counts', [NotificationController::class, 'getCounts']);
