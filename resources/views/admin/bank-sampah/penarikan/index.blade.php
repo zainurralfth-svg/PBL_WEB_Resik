@@ -10,7 +10,13 @@
     <div class="page-container">
         {{-- HEADER --}}
         <div class="header-wrapper">
-            <h1 class="page-title">Data Penarikan</h1>
+            <h1 class="page-title">Data Penarikan
+                @if ($isSubAdmin ?? false)
+                    <small style="display:block;margin-top:4px;font-size:.72rem;font-weight:400;color:#14532d;">
+                        Wilayah: {{ $namaWilayah }}
+                    </small>
+                @endif
+            </h1>
 
             {{-- ✅ FORM FILTER UTAMA (Bulan, Tahun, Status) --}}
             <form method="GET" action="{{ route('admin.bank-sampah.penarikan.index') }}" id="filterFormUtama"
@@ -66,18 +72,23 @@
             <form method="GET" action="{{ route('admin.bank-sampah.penarikan.index') }}" id="filterForm">
                 <div class="filter-group">
                     {{-- ✅ TIPE FILTER (Wilayah atau Dinas) --}}
-                    <select name="tipe_filter" id="tipeFilter" class="filter-select" onchange="toggleFilterType()">
-                        <option value="wilayah"
-                            {{ request('tipe_filter') === 'wilayah' || !request('tipe_filter') ? 'selected' : '' }}>
-                            Berdasarkan Wilayah
-                        </option>
-                        <option value="dinas" {{ request('tipe_filter') === 'dinas' ? 'selected' : '' }}>
+                    {{-- Sub admin desa tidak perlu memilih wilayah: data sudah otomatis hanya desanya --}}
+                    <select name="tipe_filter" id="tipeFilter" class="filter-select" onchange="toggleFilterType()"
+                        style="{{ ($isSubAdmin ?? false) ? 'display:none;' : '' }}">
+                        @unless ($isSubAdmin ?? false)
+                            <option value="wilayah"
+                                {{ request('tipe_filter') === 'wilayah' || !request('tipe_filter') ? 'selected' : '' }}>
+                                Berdasarkan Wilayah
+                            </option>
+                        @endunless
+                        <option value="dinas"
+                            {{ ($isSubAdmin ?? false) || request('tipe_filter') === 'dinas' ? 'selected' : '' }}>
                             Berdasarkan Dinas
                         </option>
                     </select>
 
                     {{-- ✅ FILTER WILAYAH (Kecamatan & Desa) --}}
-                    <div id="filterWilayah" style="{{ request('tipe_filter') === 'dinas' ? 'display:none;' : '' }}">
+                    <div id="filterWilayah" style="{{ ($isSubAdmin ?? false) || request('tipe_filter') === 'dinas' ? 'display:none;' : '' }}">
                         <select name="kecamatan_id" id="filterKecamatan" class="filter-select">
                             <option value="">Semua Kecamatan</option>
                             @foreach ($kecamatans as $kec)
@@ -103,7 +114,7 @@
                     </div>
 
                     {{-- ✅ FILTER DINAS --}}
-                    <div id="filterDinas" style="{{ request('tipe_filter') === 'dinas' ? '' : 'display:none;' }}">
+                    <div id="filterDinas" style="{{ ($isSubAdmin ?? false) || request('tipe_filter') === 'dinas' ? '' : 'display:none;' }}">
                         <select name="dinas_id" id="filterDinasSelect" class="filter-select">
                             <option value="">Semua Dinas</option>
                             @foreach ($dinasList as $dinas)

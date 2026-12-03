@@ -55,8 +55,7 @@ class B3PeriodeController extends Controller
                 ->orderBy('nama_kecamatan')
                 ->get();
 
-            $petugasDlh = Petugas::where('level', 'petugas_dlh')
-                ->orderBy('nama_lengkap')
+            $petugasDlh = Petugas::orderBy('nama_lengkap')
                 ->get(['id_petugas', 'nama_lengkap']);
         }
 
@@ -87,14 +86,14 @@ class B3PeriodeController extends Controller
             'id_petugas' => [
                 'nullable',
                 'integer',
-                Rule::exists('petugas', 'id_petugas')->where('level', 'petugas_dlh'),
+                Rule::exists('petugas', 'id_petugas'),
             ],
         ], [
             'id_desa.required'          => 'Pilih minimal satu desa.',
             'tgl_tutup.after_or_equal'  => 'Tanggal tutup tidak boleh sebelum tanggal buka.',
             'tgl_jemput.after_or_equal' => 'Tanggal penjemputan tidak boleh sebelum tanggal tutup.',
             'berat_max.gte'             => 'Berat maksimal tidak boleh lebih kecil dari berat minimal.',
-            'id_petugas.exists'         => 'Petugas yang dipilih bukan Petugas DLH.',
+            'id_petugas.exists'         => 'Petugas yang dipilih tidak ditemukan.',
         ]);
 
         // Satu desa tidak boleh masuk dua periode yang masa pendaftarannya bertumpuk
@@ -226,7 +225,7 @@ class B3PeriodeController extends Controller
             'id_petugas' => [
                 'required',
                 'integer',
-                Rule::exists('petugas', 'id_petugas')->where('level', 'petugas_dlh'),
+                Rule::exists('petugas', 'id_petugas'),
             ],
         ]);
 

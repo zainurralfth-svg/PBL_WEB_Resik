@@ -57,17 +57,18 @@
                             Data Setor
                         </a>
                     </li>
-                    {{-- Sub admin desa hanya melihat Data Setor dan B3 --}}
+                    {{-- Data Penarikan tampil untuk semua admin (sub admin hanya melihat wilayahnya sendiri) --}}
+                    <li>
+                        <a href="{{ route('admin.bank-sampah.penarikan.index') }}"
+                            class="{{ request()->routeIs('admin.bank-sampah.penarikan.index') ? 'active' : '' }}">
+                            Data Penarikan
+                        </a>
+                        <span class="notif-badge-wrapper" onclick="openNotifModal('penarikan')" title="Lihat notifikasi">
+                            <span id="badge-penarikan" class="notif-badge" style="display:none;">0</span>
+                        </span>
+                    </li>
+                    {{-- Jenis & Harga Sampah dan Penjemputan hanya untuk super admin --}}
                     @if(!$isSubAdmin)
-                        <li>
-                            <a href="{{ route('admin.bank-sampah.penarikan.index') }}"
-                                class="{{ request()->routeIs('admin.bank-sampah.penarikan.index') ? 'active' : '' }}">
-                                Data Penarikan
-                            </a>
-                            <span class="notif-badge-wrapper" onclick="openNotifModal('penarikan')" title="Lihat notifikasi">
-                                <span id="badge-penarikan" class="notif-badge" style="display:none;">0</span>
-                            </span>
-                        </li>
                         <li>
                             <a href="{{ route('admin.bank-sampah.jenis-sampah.index') }}"
                                 class="{{ request()->routeIs('admin.bank-sampah.jenis-sampah.index') ? 'active' : '' }}">
