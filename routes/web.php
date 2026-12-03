@@ -194,36 +194,6 @@ Route::prefix('admin')->name('admin.')->group(function () {
                 Route::get('/list/{adminId}', [PenjemputanController::class, 'indexByAdmin'])->name('list');
             });
 
-            // ── B3: Penjemputan Berperiode ──
-            Route::prefix('b3')->name('b3.')->group(function () {
-                // Tab Pendaftaran
-                Route::get('/pendaftaran', [B3PendaftaranController::class, 'index'])->name('pendaftaran.index');
-                Route::post('/pendaftaran/{id}/tugaskan', [B3PendaftaranController::class, 'tugaskan'])
-                    ->whereNumber('id')
-                    ->name('pendaftaran.tugaskan');
-
-                // Tab Periode
-                Route::get('/periode', [B3Controller::class, 'index'])->name('periode.index');
-                Route::post('/periode', [B3Controller::class, 'store'])->name('periode.store');
-                Route::post('/periode/{id}/tugaskan', [B3Controller::class, 'tugaskan'])
-                    ->whereNumber('id')
-                    ->name('periode.tugaskan');
-                Route::put('/periode/{id}', [B3Controller::class, 'update'])
-                    ->whereNumber('id')
-                    ->name('periode.update');
-
-                // Tab Verifikasi
-                Route::get('/verifikasi', [B3VerifikasiController::class, 'index'])->name('verifikasi.index');
-                Route::post('/verifikasi/{id}', [B3VerifikasiController::class, 'simpan'])
-                    ->whereNumber('id')
-                    ->name('verifikasi.simpan');
-                Route::post('/verifikasi/{id}/tidak-sesuai', [B3VerifikasiController::class, 'tidakSesuai'])
-                    ->whereNumber('id')
-                    ->name('verifikasi.tidak-sesuai');
-                Route::view('/rekap', 'admin.bank-sampah.B3.Index', ['tab' => 'rekap'])->name('rekap.index');
-                Route::get('/rekap/export', [B3RekapController::class, 'export'])->name('rekap.export');
-            });
-
             // ── Setor Sampah ──
             Route::prefix('setor')->name('setor.')->group(function () {
                 Route::get('/', [SetorController::class, 'index'])->name('index');
@@ -236,6 +206,38 @@ Route::prefix('admin')->name('admin.')->group(function () {
             // ── Shortcut Sidebar (opsional) ──
             Route::get('/tarik', [PenarikanController::class, 'index'])->name('shortcut.tarik');
         }); // ← ✅ TUTUP group bank-sampah (SEMUA route bank sampah harus di dalam sini!)
+
+                // ── B3: modul sendiri (sejajar Bank Sampah) ──
+        Route::prefix('b3')->name('b3.')->group(function () {
+            // Tab Pendaftaran
+            Route::get('/pendaftaran', [B3PendaftaranController::class, 'index'])->name('pendaftaran.index');
+            Route::post('/pendaftaran/{id}/tugaskan', [B3PendaftaranController::class, 'tugaskan'])
+                ->whereNumber('id')
+                ->name('pendaftaran.tugaskan');
+
+            // Tab Periode
+            Route::get('/periode', [B3Controller::class, 'index'])->name('periode.index');
+            Route::post('/periode', [B3Controller::class, 'store'])->name('periode.store');
+            Route::post('/periode/{id}/tugaskan', [B3Controller::class, 'tugaskan'])
+                ->whereNumber('id')
+                ->name('periode.tugaskan');
+            Route::put('/periode/{id}', [B3Controller::class, 'update'])
+                ->whereNumber('id')
+                ->name('periode.update');
+
+            // Tab Verifikasi
+            Route::get('/verifikasi', [B3VerifikasiController::class, 'index'])->name('verifikasi.index');
+            Route::post('/verifikasi/{id}', [B3VerifikasiController::class, 'simpan'])
+                ->whereNumber('id')
+                ->name('verifikasi.simpan');
+            Route::post('/verifikasi/{id}/tidak-sesuai', [B3VerifikasiController::class, 'tidakSesuai'])
+                ->whereNumber('id')
+                ->name('verifikasi.tidak-sesuai');
+
+            // Tab Rekap
+            Route::get('/rekap', [B3RekapController::class, 'index'])->name('rekap.index');
+            Route::get('/rekap/export', [B3RekapController::class, 'export'])->name('rekap.export');
+        });
 
         Route::get('/notifications/counts', [NotificationController::class, 'getCounts']);
         Route::get('/notifications/recent/penarikan', [NotificationController::class, 'recentPenarikan']);

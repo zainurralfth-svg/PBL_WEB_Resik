@@ -146,15 +146,17 @@ class B3WargaController extends Controller
 
         return response()->json(['success' => true, 'status' => 'success', 'data' => $data]);
     }
-    /**
+        /**
      * POST /api/b3
      * Pendaftaran B3 baru. Body JSON:
      * {
      *   "id_periode": 3,
      *   "id_masyarakat": 12,            // atau "id_pns"
-     *   "est_berat": 4,
-     *   "items": [ {"jenis_b3": "Baterai bekas", "jumlah": 20}, ... ]
+     *   "est_berat": 4,                 // wajib hanya jika ada jenis bersatuan Kg
+     *   "est_liter": 2,                 // wajib hanya jika ada jenis bersatuan Lt
+     *   "items": [ {"jenis_b3": "Baterai bekas"}, {"jenis_b3": "Cat"} ]
      * }
+     * Jumlah per jenis TIDAK lagi diisi warga; petugas yang mencatat jumlah aktual.
      */
     public function store(Request $request)
     {
@@ -162,24 +164,66 @@ class B3WargaController extends Controller
             'id_periode'         => 'required|integer',
             'id_masyarakat'      => 'required_without:id_pns|nullable|integer',
             'id_pns'             => 'required_without:id_masyarakat|nullable|integer',
-            'est_berat'          => 'required|numeric|min:0.1',
+            'est_berat'          => 'nullable|numeric|min:0|max:99999',
+            'est_liter'          => 'nullable|numeric|min:0|max:99999',
             'items'              => 'required|array|min:1',
             'items.*.jenis_b3'   => 'required|string|max:100',
-            'items.*.jumlah'     => 'required|integer|min:1',
+        ], [
+            'items.required' => 'Pilih minimal satu jenis B3.',
+            'items.min'      => 'Pilih minimal satu jenis B3.',
         ]);
 
         if ($v->fails()) {
             return $this->gagal('Validasi gagal', 422, $v->errors());
         }
 
-        // Hanya jenis B3 yang aktif di tabel Jenis & Harga yang boleh didaftarkan
-        $namaValid = JenisSampah::b3()->where('aktif', true)->pluck('jenis')
-            ->map(fn ($n) => mb_strtolower(trim($n)))->all();
+        // Jenis B3 aktif di tabel Jenis & Harga: nama kecil => [nama asli, satuan]
+        $master = [];
+        foreach (JenisSampah::b3()->where('aktif', true)->get() as $j) {
+            $master[mb_strtolower(trim($j->jenis))] = ['nama' => $j->jenis, 'satuan' => $j->satuan];
+        }
+
+        $itemsFix = [];
+        $perluKg = false;
+        $perluLiter = false;
+        $sudah = [];
 
         foreach ($request->items as $item) {
-            if (! in_array(mb_strtolower(trim($item['jenis_b3'])), $namaValid, true)) {
+            $kunci = mb_strtolower(trim($item['jenis_b3']));
+
+            if (! isset($master[$kunci])) {
                 return $this->gagal('Jenis B3 "' . $item['jenis_b3'] . '" tidak tersedia', 422);
             }
+            if (isset($sudah[$kunci])) {
+                return $this->gagal('Jenis B3 "' . $item['jenis_b3'] . '" dipilih dua kali', 422);
+            }
+            $sudah[$kunci] = true;
+
+            $satuan = $master[$kunci]['satuan'];
+            $jenisUkur = $this->jenisUkur($satuan);
+            $perluKg    = $perluKg || $jenisUkur === 'kg';
+            $perluLiter = $perluLiter || $jenisUkur === 'liter';
+
+            $itemsFix[] = [
+                'jenis_b3' => $master[$kunci]['nama'],
+                'satuan'   => $satuan,
+                'jumlah'   => 0, // diisi petugas saat penjemputan
+            ];
+        }
+
+        // Perkiraan wajib hanya untuk satuan yang relevan; selain itu dipaksa 0
+        $berat = $perluKg ? (float) $request->est_berat : 0.0;
+        $liter = $perluLiter ? (float) $request->est_liter : 0.0;
+
+        $errors = [];
+        if ($perluKg && $berat < 0.1) {
+            $errors['est_berat'] = ['Perkiraan berat (kg) wajib diisi, minimal 0,1.'];
+        }
+        if ($perluLiter && $liter < 0.1) {
+            $errors['est_liter'] = ['Perkiraan volume (liter) wajib diisi, minimal 0,1.'];
+        }
+        if ($errors) {
+            return $this->gagal('Validasi gagal', 422, $errors);
         }
 
         $pemilik = $request->filled('id_masyarakat')
@@ -204,30 +248,29 @@ class B3WargaController extends Controller
             return $this->gagal('Periode B3 tidak ditemukan atau pendaftaran sudah ditutup', 422);
         }
 
-        $berat = (float) $request->est_berat;
-        if ($berat < (float) $periode->berat_min || $berat > (float) $periode->berat_max) {
+        // Batas berat periode hanya berlaku untuk perkiraan kg
+        if ($perluKg && ($berat < (float) $periode->berat_min || $berat > (float) $periode->berat_max)) {
             return $this->gagal(
-                'Estimasi berat harus antara ' . (float) $periode->berat_min
+                'Perkiraan berat harus antara ' . (float) $periode->berat_min
                 . ' dan ' . (float) $periode->berat_max . ' kg',
-                422
+                422,
+                ['est_berat' => ['Berat harus antara ' . (float) $periode->berat_min . ' dan ' . (float) $periode->berat_max . ' kg.']]
             );
         }
 
-        $pendaftaran = DB::transaction(function () use ($request, $periode, $idDesa, $berat) {
+        $pendaftaran = DB::transaction(function () use ($request, $periode, $idDesa, $berat, $liter, $itemsFix) {
             $p = B3Pendaftaran::create([
                 'id_periode'    => $periode->id_periode,
                 'id_masyarakat' => $request->filled('id_masyarakat') ? $request->id_masyarakat : null,
                 'id_pns'        => $request->filled('id_pns') ? $request->id_pns : null,
                 'id_desa'       => $idDesa ?: null,
                 'est_berat'     => $berat,
+                'est_liter'     => $liter,
                 'status'        => B3Pendaftaran::TERDAFTAR,
             ]);
 
-            foreach ($request->items as $item) {
-                $p->items()->create([
-                    'jenis_b3' => trim($item['jenis_b3']),
-                    'jumlah'   => (int) $item['jumlah'],
-                ]);
+            foreach ($itemsFix as $row) {
+                $p->items()->create($row);
             }
 
             return $p;
@@ -243,6 +286,20 @@ class B3WargaController extends Controller
         ], 201);
     }
 
+    /** Satuan jenis -> 'kg' | 'liter' | 'lain' (Pcs dan sejenisnya: tanpa perkiraan) */
+    private function jenisUkur(?string $satuan): string
+    {
+        $s = mb_strtolower(trim((string) $satuan));
+
+        if (in_array($s, ['kg', 'kilogram', 'kilo'], true)) {
+            return 'kg';
+        }
+        if (in_array($s, ['lt', 'l', 'liter', 'litre'], true)) {
+            return 'liter';
+        }
+
+        return 'lain';
+    }
     // ==================== FORMAT RESPONS (cocok dengan layar Flutter) ====================
 
     private function formatRiwayat(B3Pendaftaran $b): array
@@ -257,6 +314,7 @@ class B3WargaController extends Controller
             'periode'             => $tgl->copy()->locale('id')->isoFormat('MMMM'), // "Oktober"
             'jenis'               => $this->jenisText($b),
             'estimasi_berat'      => $this->angka($b->est_berat),
+            'estimasi_liter'      => $this->angka($b->est_liter),
             'berat_terverifikasi' => $this->angka($b->berat_verifikasi),
             'alasan'              => $this->alasanTeks($b, $status),
 
@@ -287,6 +345,7 @@ class B3WargaController extends Controller
             'no_pendaftaran'      => sprintf('#B3-%05d', $b->id),
             'jenis'               => $this->jenisText($b),
             'estimasi_berat'      => $this->angka($b->est_berat),
+            'estimasi_liter'      => $this->angka($b->est_liter),
             'berat_dijemput'      => $this->angka($b->berat_dijemput),
             'berat_terverifikasi' => $this->angka($b->berat_verifikasi),
             'alamat'              => $pemilik->alamat ?? null,
@@ -371,7 +430,11 @@ class B3WargaController extends Controller
     /** "Baterai bekas, Lampu neon" */
     private function jenisText(B3Pendaftaran $b): string
     {
-        $teks = $b->items->pluck('jenis_b3')->filter()->unique()->implode(', ');
+        $teks = $b->items->map(function ($i) {
+            return $i->satuan
+                ? $i->jenis_b3 . ($i->jumlah_label ? ' ' . $i->jumlah_label : '')
+                : $i->jenis_b3; // data lama: jumlahnya dulu hanya angka bawaan
+        })->filter()->unique()->implode(', ');
 
         return $teks !== '' ? $teks : '-';
     }

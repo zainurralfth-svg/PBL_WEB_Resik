@@ -281,6 +281,41 @@ class NotificationService
     \Log::info('=== SEND TO USER END ===');
 }
 
+        /**
+     * Notifikasi B3: simpan ke tabel notifications (halaman notifikasi) + push FCM.
+     * $penerima = model Masyarakat | Pns | Petugas. Tidak pernah melempar error.
+     */
+    public function sendB3($penerima, string $title, string $body, string $type, ?int $idPendaftaran = null): void
+    {
+        try {
+            if (! $penerima) {
+                return;
+            }
+
+            if ($penerima instanceof \App\Models\Masyarakat) {
+                $tipe = 'masyarakat';
+                $id = $penerima->id_masyarakat;
+            } elseif ($penerima instanceof \App\Models\Pns) {
+                $tipe = 'pns';
+                $id = $penerima->id_pns;
+            } elseif ($penerima instanceof \App\Models\Petugas) {
+                $tipe = 'petugas';
+                $id = $penerima->id_petugas;
+            } else {
+                return;
+            }
+
+            $data = ['type' => $type];
+            if ($idPendaftaran) {
+                $data['id'] = (string) $idPendaftaran;
+            }
+
+            $this->sendToUser($penerima->fcm_token, $title, $body, $data, (int) $id, $tipe);
+        } catch (\Throwable $e) {
+            Log::error('Notifikasi B3 gagal: ' . $e->getMessage());
+        }
+    }
+
 
     // Mobile
     public function sendReportResult(
