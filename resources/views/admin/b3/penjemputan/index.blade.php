@@ -90,6 +90,7 @@
                 <thead>
                     <tr>
                         <th>Nama</th>
+                        <th>Gambar</th>
                         <th>Desa</th>
                         <th>B3 Didaftarkan</th>
                         <th>Est. berat</th>
@@ -101,6 +102,17 @@
                     @forelse ($pendaftarans as $row)
                         <tr>
                             <td>{{ $row->nama_pendaftar }}</td>
+                            <td>
+                                @if ($row->foto_bukti)
+                                    @php $urlFoto = \App\Http\Controllers\Controller::uploadUrl($row->foto_bukti); @endphp
+                                    <a href="{{ $urlFoto }}" target="_blank" rel="noopener">
+                                        <img src="{{ $urlFoto }}" alt="Foto bukti"
+                                             style="width:56px;height:56px;object-fit:cover;border-radius:8px;display:block">
+                                    </a>
+                                @else
+                                    <span style="font-size:12px;color:#999">Tidak ada foto</span>
+                                @endif
+                            </td>
                             <td>{{ $row->desa->nama_desa ?? '-' }}</td>
                             <td>{{ $row->items_text ?: '-' }}</td>
                             <td>{{ $row->est_berat_label }}</td>
@@ -119,7 +131,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="6" class="b3-kosong">
+                            <td colspan="7" class="b3-kosong">
                                 Belum ada data penjemputan B3 @if (request('desa_id') || request('periode_id') || request('q')) dengan filter ini @endif.
                             </td>
                         </tr>
