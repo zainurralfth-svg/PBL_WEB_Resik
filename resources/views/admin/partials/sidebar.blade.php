@@ -87,10 +87,37 @@
                             </span>
                         </li>
                     @endif
+                </ul>
+            </li>
+
+            <li class="nav-item has-dropdown {{ request()->routeIs('admin.b3*') ? 'active open' : '' }}">
+                <a href="javascript:void(0)" class="dropdown-toggle" aria-expanded="false"
+                    onclick="toggleDropdown(this)">
+                    <div class="nav-link-text">
+                        <img src="{{ asset('assets/icons/bank_sampah.png') }}" alt="B3" class="custom-icon">
+                        <span>B3</span>
+                    </div>
+                    <i class="fas fa-chevron-down arrow"></i>
+                </a>
+                <ul class="sub-menu">
                     <li>
-                        <a href="{{ route('admin.bank-sampah.b3.pendaftaran.index') }}"
-                            class="{{ request()->routeIs('admin.bank-sampah.b3*') ? 'active' : '' }}">
-                            B3
+                        <a href="{{ route('admin.b3.pendaftaran.index') }}"
+                            class="{{ request()->routeIs('admin.b3.periode*', 'admin.b3.pendaftaran*') ? 'active' : '' }}">
+                            Data Penjemputan B3
+                        </a>
+                    </li>
+                    @if(!$isSubAdmin)
+                    <li>
+                        <a href="{{ route('admin.b3.jenis.index') }}"
+                            class="{{ request()->routeIs('admin.b3.jenis*') ? 'active' : '' }}">
+                            Jenis B3
+                        </a>
+                    </li>
+                    @endif
+                    <li>
+                        <a href="{{ route('admin.b3.periode.index') }}"
+                            class="{{  request()->routeIs('admin.b3.periode*') ? 'active' : '' }}">
+                            Periode
                         </a>
                     </li>
                 </ul>

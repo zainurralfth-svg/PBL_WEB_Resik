@@ -1,19 +1,19 @@
 <?php
 
-namespace App\Http\Controllers\BankSampah;
+namespace App\Http\Controllers\B3;
 
 use App\Http\Controllers\Controller;
 use App\Models\B3Pendaftaran;
 use App\Models\B3Periode;
 use App\Models\Kecamatan;
 use App\Models\Petugas;
+use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
-use Illuminate\Validation\Rule;
 use Illuminate\Support\Facades\Validator;
-use Carbon\Carbon;
+use Illuminate\Validation\Rule;
 
 /**
  * Tab "Periode" pada halaman B3: Penjemputan Berperiode.
@@ -22,7 +22,7 @@ use Carbon\Carbon;
  * Admin DLH (super admin) boleh membuat periode dan menugaskan petugas.
  * Sub-admin desa hanya melihat periode yang mencakup desanya.
  */
-class B3Controller extends Controller
+class B3PeriodeController extends Controller
 {
     public function index(Request $request)
     {
@@ -35,7 +35,7 @@ class B3Controller extends Controller
             $query->whereHas('desa', fn ($d) => $d->where('desa.id_desa', $desaTerkunci));
         }
 
-        // Kolom pencarian di atas halaman: cocokkan nama desa atau kecamatan dalam rute
+        // Kolom pencarian: cocokkan nama desa atau kecamatan dalam rute
         if ($request->filled('q')) {
             $kata = trim($request->query('q'));
             $query->whereHas('desa', function ($d) use ($kata) {
@@ -59,7 +59,7 @@ class B3Controller extends Controller
                 ->get(['id_petugas', 'nama_lengkap']);
         }
 
-        return view('admin.bank-sampah.B3.Index', compact(
+        return view('admin.B3.Index', compact(
             'periodes',
             'terdaftar',
             'kecamatans',
@@ -125,14 +125,11 @@ class B3Controller extends Controller
         });
 
         return redirect()
-            ->route('admin.bank-sampah.b3.periode.index')
+            ->route('admin.b3.periode.index')
             ->with('success', 'Periode berhasil dibuat.');
     }
 
     /**
-     * Tugaskan petugas DLH ke satu periode (tombol "Tugaskan" pada tabel).
-     */
-        /**
      * Ubah tanggal periode (buka, tutup, jemput). Data lain tidak berubah.
      */
     public function update(Request $request, $id)
@@ -143,7 +140,8 @@ class B3Controller extends Controller
 
         if ($periode->selesai_at) {
             return back()->with('error', 'Periode yang sudah selesai tidak bisa diubah.');
-        }        if (in_array($periode->status, ['Ditutup', 'Selesai'], true)) {
+        }
+        if (in_array($periode->status, ['Ditutup', 'Selesai'], true)) {
             return back()->with('error', 'Periode yang sudah ditutup tidak bisa diubah.');
         }
 
@@ -211,10 +209,14 @@ class B3Controller extends Controller
 
         $periode->update($baru);
 
-        // TODO (fitur Notifikasi B3): beri tahu warga terdaftar dan petugas kalau tanggal jemput berubah.
+        // TODO: beri tahu warga terdaftar dan petugas kalau tanggal jemput berubah.
 
         return back()->with('success', 'Tanggal periode berhasil diubah.');
     }
+
+    /**
+     * Tugaskan petugas DLH ke satu periode (tombol "Tugaskan" pada tabel).
+     */
     public function tugaskan(Request $request, $id)
     {
         $this->pastikanBolehKelola();
@@ -235,12 +237,12 @@ class B3Controller extends Controller
 
         $periode->update(['id_petugas' => $data['id_petugas']]);
 
-        // TODO (fitur Notifikasi B3): kirim notifikasi ke petugas yang ditugaskan.
+        // TODO: kirim notifikasi ke petugas yang ditugaskan.
 
         return back()->with('success', 'Petugas berhasil ditugaskan.');
     }
 
-    // ───────────────────────── helper ─────────────────────────
+    // ---------------------------------------------------------------- helper
 
     /** id_desa milik sub-admin desa; null untuk admin DLH (melihat semua desa). */
     private function desaTerkunci()

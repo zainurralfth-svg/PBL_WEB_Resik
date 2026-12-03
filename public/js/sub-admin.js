@@ -284,6 +284,7 @@ document.addEventListener('DOMContentLoaded', function () {
 });
 
 // ===== CONFIRM DELETE =====
+// ===== CONFIRM DELETE =====
 function confirmDelete(id) {
     Swal.fire({
         title: 'Apakah Anda yakin?',
@@ -296,11 +297,45 @@ function confirmDelete(id) {
         cancelButtonText: 'Batal',
         reverseButtons: true
     }).then((result) => {
-        if (result.isConfirmed) {
-            const form = document.getElementById('deleteForm');
-            form.action = form.dataset.deleteUrl + '/' + id;
-            form.submit();
-        }
+        if (!result.isConfirmed) return;
+
+        const form = document.getElementById('deleteForm');
+        fetch(form.dataset.deleteUrl + '/' + id, {
+            method: 'POST',                       // _method=DELETE ikut di FormData
+            body: new FormData(form),
+            headers: {
+                'Accept': 'application/json',
+                'X-Requested-With': 'XMLHttpRequest'
+            }
+        })
+            .then(res => res.json().then(data => ({ ok: res.ok, data })))
+            .then(({ ok, data }) => {
+                if (ok && data.success) {
+                    Swal.fire({
+                        icon: 'success',
+                        title: 'Berhasil!',
+                        text: data.message,
+                        timer: 1800,
+                        timerProgressBar: true,
+                        showConfirmButton: false
+                    }).then(() => window.location.reload());
+                } else {
+                    Swal.fire({
+                        icon: 'error',
+                        title: 'Gagal',
+                        text: data.message || 'Data tidak bisa dihapus.',
+                        confirmButtonColor: '#dc2626'
+                    });
+                }
+            })
+            .catch(() => {
+                Swal.fire({
+                    icon: 'error',
+                    title: 'Gagal',
+                    text: 'Terjadi kesalahan jaringan. Coba lagi.',
+                    confirmButtonColor: '#dc2626'
+                });
+            });
     });
 }
 

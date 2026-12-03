@@ -126,7 +126,6 @@ class JenisSampahController extends Controller
                     ->ignore($id, 'id_jenis_sampah')],
             'satuan' => 'required|in:Kg,Lt,Pcs,Pack,Lusin',
             'harga' => 'required|numeric|min:0',
-            'kategori' => ['required', Rule::in(['umum', 'b3'])],
             'aktif' => 'nullable|in:0,1',
         ], [
             'jenis.unique' => 'Jenis sampah sudah ada.',

@@ -110,6 +110,7 @@ class B3PetugasController extends Controller
             'id_desa'            => $t->id_desa,
             'nama_desa'          => $t->nama_desa,
             'est_berat'          => (float) $t->est_berat,
+            'est_liter'          => (float) $t->est_liter,
             'berat_dijemput'     => $t->berat_dijemput !== null ? (float) $t->berat_dijemput : null,
             'catatan_verifikasi' => $t->catatan_verifikasi,
             'bisa_dijemput'      => (bool) $t->periode?->bisaDijemput(),
@@ -124,8 +125,9 @@ class B3PetugasController extends Controller
                 ->map(fn ($i) => [
                     'id'             => $i->id,
                     'jenis_b3'       => $i->jenis_b3,
-                    'jumlah'         => (int) $i->jumlah,
-                    'jumlah_petugas' => $i->jumlah_petugas !== null ? (int) $i->jumlah_petugas : null,
+                    'satuan'         => $i->satuan,
+                    'jumlah'         => (float) $i->jumlah,
+                    'jumlah_petugas' => $i->jumlah_petugas !== null ? (float) $i->jumlah_petugas : null,
                 ])
                 ->values(),
         ];
@@ -265,11 +267,11 @@ class B3PetugasController extends Controller
 
         $validator = Validator::make($input, [
             'status'         => ['in:selesai'],
-            'berat'          => ['required', 'numeric', 'gt:0', 'max:99999'],
+            'berat'          => ['nullable', 'numeric', 'gte:0', 'max:99999'],
             'catatan'        => ['nullable', 'string', 'max:500'],
-            'items'          => ['nullable', 'array'],
+            'items'          => ['required', 'array', 'min:1'],
             'items.*.id'     => ['required', 'integer'],
-            'items.*.jumlah' => ['required', 'integer', 'min:0', 'max:99999'],
+            'items.*.jumlah' => ['required', 'numeric', 'min:0', 'max:99999'],
             'foto'           => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
         ], [
             'status.in'          => 'Status tidak valid.',
@@ -278,7 +280,9 @@ class B3PetugasController extends Controller
             'berat.gt'           => 'Berat aktual harus lebih dari 0.',
             'catatan.max'        => 'Catatan maksimal 500 karakter.',
             'items.array'        => 'Format jumlah per jenis tidak valid.',
+            'items.required'     => 'Jumlah aktual per jenis wajib diisi.',
             'items.*.jumlah.*'   => 'Jumlah per jenis harus bilangan bulat 0 atau lebih.',
+            'items.*.jumlah.*'   => 'Jumlah per jenis harus berupa angka 0 atau lebih.',
             'foto.image'         => 'File bukti harus berupa gambar.',
             'foto.mimes'         => 'Foto bukti harus berformat jpg, jpeg, png, atau webp.',
             'foto.max'           => 'Ukuran foto bukti maksimal 5 MB.',
@@ -319,12 +323,23 @@ class B3PetugasController extends Controller
                 if ($p->items()->whereIn('id', $idItem)->count() !== $idItem->count()) {
                     return ['kode' => 422, 'pesan' => 'Ada jenis barang yang bukan milik pendaftaran ini.'];
                 }
+                if ($baris->sum(fn ($r) => (float) $r['jumlah']) <= 0) {
+                    return ['kode' => 422, 'pesan' => 'Isi jumlah aktual minimal satu jenis.'];
+                }
                 foreach ($baris as $row) {
                     $p->items()->where('id', (int) $row['id'])->update([
-                        'jumlah_petugas' => (int) $row['jumlah'],
+                        'jumlah_petugas' => round((float) $row['jumlah'], 2),
                         'updated_at'     => now(),
                     ]);
                 }
+            }
+
+            // Berat dijemput = jumlah item bersatuan Kg (kecuali app lama masih mengirim berat sendiri)
+            $beratTotal = $input['berat'];
+            if ($beratTotal === null || $beratTotal === '') {
+                $beratTotal = $p->items()->get()
+                    ->where('ukur', 'kg')
+                    ->sum(fn ($i) => (float) $i->jumlah_petugas);
             }
 
             // Foto bukti -> public/uploads/b3 (sama seperti folder uploads lain; URL lewat ApiConfig.imageUrl)
@@ -342,7 +357,7 @@ class B3PetugasController extends Controller
             $p->forceFill([
                 'status'             => B3Pendaftaran::MENUNGGU_VERIFIKASI,
                 'id_petugas'         => $idPetugas,
-                'berat_dijemput'     => $input['berat'],
+                'berat_dijemput'     => $beratTotal,
                 'tgl_dijemput'       => now(),
                 'catatan_verifikasi' => $input['catatan'],
                 'foto_bukti'         => $fotoPath,
@@ -357,6 +372,15 @@ class B3PetugasController extends Controller
         if ($hasil['kode'] !== 200) {
             return response()->json(['success' => false, 'message' => $hasil['pesan']], $hasil['kode']);
         }
+        
+        $pend = $hasil['data'];
+        app(\App\Services\NotificationService::class)->sendB3(
+            $pend->masyarakat ?? $pend->pns,
+            '📦 Limbah B3 Sudah Dijemput',
+            'Limbah B3 Anda sudah dijemput petugas dan sedang menunggu verifikasi admin.',
+            'b3_dijemput',
+            $pend->id
+        );
 
         return response()->json([
             'success' => true,
@@ -445,6 +469,15 @@ public function tidakAda(Request $request, $id)
         return response()->json(['success' => false, 'message' => $hasil['pesan']], $hasil['kode']);
     }
 
+    $pend = $hasil['data'];
+    app(\App\Services\NotificationService::class)->sendB3(
+        $pend->masyarakat ?? $pend->pns,
+        '⚠️ Petugas Tidak Menemukan Anda',
+        'Petugas tidak menemukan Anda di lokasi (' . $pend->alasan_tidak_ada . '). Hubungi admin desa untuk penjadwalan ulang.',
+        'b3_tidak_ada',
+        $pend->id
+    );
+
     return response()->json([
         'success' => true,
         'message' => 'Berhasil ditandai tidak ada di tempat',
@@ -495,7 +528,7 @@ public function tidakAda(Request $request, $id)
             ->flatMap(fn ($t) => $t->items->map(fn ($i) => [
                 'jenis'  => $i->jenis_b3,
                 'id'     => $t->id,
-                'jumlah' => (int) ($i->jumlah_petugas ?? $i->jumlah),
+                'jumlah' => (float) ($i->jumlah_petugas ?? $i->jumlah),
             ]))
             ->groupBy('jenis')
             ->map(fn ($g, $jenis) => [

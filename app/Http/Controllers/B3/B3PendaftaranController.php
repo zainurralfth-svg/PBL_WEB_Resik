@@ -1,14 +1,14 @@
 <?php
 
-namespace App\Http\Controllers\BankSampah;
+namespace App\Http\Controllers\B3;
 
 use App\Http\Controllers\Controller;
 use App\Models\B3Pendaftaran;
 use App\Models\Desa;
 use App\Models\Petugas;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
 use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\Rule;
@@ -30,10 +30,8 @@ class B3PendaftaranController extends Controller
             ->orderBy('nama_desa')
             ->get(['id_desa', 'nama_desa']);
 
-        // Tabel B3 belum dibuat (masih dikerjakan teman): tampilkan halaman kosong + pemberitahuan,
-        // bukan error. Hapus blok ini kalau tabel sudah ada dan tidak diperlukan lagi.
         if (! Schema::hasTable('b3_pendaftarans')) {
-            return view('admin.bank-sampah.B3.Index', [
+            return view('admin.B3.Index', [
                 'tab' => 'pendaftaran',
                 'pendaftarans' => new LengthAwarePaginator([], 0, 15),
                 'desas' => $desas,
@@ -45,7 +43,6 @@ class B3PendaftaranController extends Controller
         $query = B3Pendaftaran::with(['masyarakat', 'pns', 'desa', 'petugas', 'items'])
             ->untukDesa($desaTerkunci);
 
-        // Filter periode hanya kalau dikirim lewat URL (?periode=ID); tab Periode milik temanmu
         if ($request->filled('periode')) {
             $query->where('id_periode', (int) $request->query('periode'));
         }
@@ -63,9 +60,9 @@ class B3PendaftaranController extends Controller
             });
         }
 
-        // Yang perlu ditindaklanjuti tampil paling atas
+        // Yang perlu ditindaklanjuti tampil paling atas (semua status disebut supaya urutannya pasti)
         $pendaftarans = $query
-            ->orderByRaw("FIELD(status, 'terdaftar', 'dijadwalkan', 'menunggu_verifikasi', 'diverifikasi')")
+            ->orderByRaw("FIELD(status, 'terdaftar', 'dijadwalkan', 'tidak_ada_di_tempat', 'menunggu_verifikasi', 'tidak_sesuai', 'diverifikasi')")
             ->orderByDesc('id')
             ->paginate(15)
             ->withQueryString();
@@ -73,7 +70,10 @@ class B3PendaftaranController extends Controller
         $petugasDlh = Petugas::orderBy('nama_lengkap')
             ->get(['id_petugas', 'nama_lengkap']);
 
-        return view('admin.bank-sampah.B3.Index', compact('pendaftarans', 'desas', 'petugasDlh') + ['tab' => 'pendaftaran', 'tabelBelumAda' => false]);
+        return view('admin.B3.Index', compact('pendaftarans', 'desas', 'petugasDlh') + [
+            'tab' => 'pendaftaran',
+            'tabelBelumAda' => false,
+        ]);
     }
 
     /**

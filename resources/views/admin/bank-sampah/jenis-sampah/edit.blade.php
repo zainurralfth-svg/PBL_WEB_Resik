@@ -26,6 +26,13 @@
             enctype="multipart/form-data">
             @csrf
             @method('PUT')
+                @if ($errors->any())
+                    <div style="background:#fee2e2;color:#991b1b;padding:10px 14px;border-radius:8px;margin-bottom:12px;font-size:13px;">
+                        @foreach ($errors->all() as $e)
+                            <div>{{ $e }}</div>
+                        @endforeach
+                    </div>
+                @endif  
 
             <!-- Upload Gambar -->
             <div class="form-group full-width">
@@ -88,10 +95,9 @@
                         <label>Satuan <span class="required">*</span></label>
                         <select name="satuan" required>
                             <option value="">Pilih Satuan</option>
-                            <option value="Kg" {{ old('satuan', $jenisSampah->satuan) == 'Kg' ? 'selected' : '' }}>Kg
-                                (Kilogram)</option>
-                            <option value="Lt" {{ old('satuan', $jenisSampah->satuan) == 'Lt' ? 'selected' : '' }}>Lt
-                                (Liter)</option>
+                            @foreach (['Kg' => 'Kg (Kilogram)', 'Lt' => 'Lt (Liter)', 'Pcs' => 'Pcs (Buah)', 'Pack' => 'Pack', 'Lusin' => 'Lusin'] as $val => $label)
+                                <option value="{{ $val }}" {{ old('satuan', $jenisSampah->satuan) == $val ? 'selected' : '' }}>{{ $label }}</option>
+                            @endforeach
                         </select>
                         @error('satuan')
                             <span class="invalid-feedback">{{ $message }}</span>
@@ -196,8 +202,10 @@
                     reader.onload = function(e) {
                         // Jika ada gambar lama, ganti dengan preview baru
                         if (currentImage) {
-                            currentImage.src = e.target.result;
+                            currentImage.onerror = null;
+                            currentImage.style.visibility = 'visible';
                             currentImage.style.display = 'block';
+                            currentImage.src = e.target.result;
 
                             // Tampilkan kembali tombol hapus jika sebelumnya disembunyikan
                             if (removeBtn) {

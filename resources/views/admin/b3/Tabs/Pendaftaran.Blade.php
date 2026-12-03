@@ -13,7 +13,7 @@
     $ruteTugaskanSemua = \Illuminate\Support\Facades\Route::has('admin.bank-sampah.b3.pendaftaran.tugaskan-semua')
         ? route('admin.bank-sampah.b3.pendaftaran.tugaskan-semua') : '';
 @endphp
-<form method="GET" action="{{ route('admin.bank-sampah.b3.pendaftaran.index') }}" class="b3-filter b3-filter--bar">
+<form method="GET" action="{{ route('admin.b3.pendaftaran.index') }}" class="b3-filter b3-filter--bar">
     @if (request('q')) <input type="hidden" name="q" value="{{ request('q') }}"> @endif
     <label for="b3-periode" style="position:absolute;left:-9999px">Filter periode</label>
     <select id="b3-periode" name="periode_id" class="b3-select" onchange="this.form.submit()">
@@ -68,7 +68,7 @@
                     <td>
                         @if ($row->status === 'terdaftar')
                             <button type="button" class="b3-tugaskan"
-                                data-action="{{ route('admin.bank-sampah.b3.pendaftaran.tugaskan', $row->id) }}"
+                                data-action="{{ route('admin.b3.pendaftaran.tugaskan', $row->id) }}"
                                 data-nama="{{ $row->nama_pendaftar }}"
                                 data-info="Desa {{ $row->desa->nama_desa ?? '-' }}"
                                 data-petugas="{{ $petugasPeriode->id_petugas ?? '' }}">Tugaskan</button>
@@ -89,10 +89,10 @@
 </div>
 
 @if ($pendaftarans->hasPages())
-    <div class="b3-pager">{{ $pendaftarans->links() }}</div>
+    <div class="b3-pager">{{ $pendaftarans->links('vendor.pagination.b3') }}</div>
 @endif
 
-@include('admin.bank-sampah.B3.Modals.Tugaskan-Petugas')
+@include('admin.B3.Modals.Tugaskan-Petugas')
 
 @push('scripts')
     <script src="{{ asset('js/b3-pendaftaran.js?v=' . time()) }}"></script>

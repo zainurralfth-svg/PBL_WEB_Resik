@@ -13,8 +13,12 @@ use Maatwebsite\Excel\Concerns\WithTitle;
 use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 
 /**
- * Export Rekap B3 (dua sheet: Rekap B3 dan Per Desa).
+ * Rekap B3 (dua sheet: Rekap B3 dan Per Desa).
+ * Sumber data yang sama dipakai halaman Rekap di web (lewat dataJenis/dataDesa),
+ * jadi angka di layar dan di Excel selalu sama.
+ *
  * $idDesa diisi untuk sub admin desa; null = semua desa (admin utama).
+ * Hanya pendaftaran berstatus 'diverifikasi' yang dihitung.
  */
 class B3RekapExport implements WithMultipleSheets
 {
@@ -32,6 +36,63 @@ class B3RekapExport implements WithMultipleSheets
             new B3RekapDesaSheet($this->idDesa),
         ];
     }
+
+    /**
+     * Rekap per jenis + satuan. Jumlah TIDAK dijumlahkan lintas satuan (kg dan liter terpisah).
+     * Mengembalikan array of ['jenis', 'satuan', 'jumlah' (float), 'nilai' (float)].
+     */
+    public static function dataJenis(?int $idDesa = null, string $q = ''): array
+    {
+        return DB::table('b3_pendaftaran_items as i')
+            ->join('b3_pendaftarans as p', 'p.id', '=', 'i.id_pendaftaran')
+            ->where('p.status', 'diverifikasi')
+            ->when($idDesa, fn ($x) => $x->where('p.id_desa', $idDesa))
+            ->when($q !== '', fn ($x) => $x->where('i.jenis_b3', 'like', '%' . $q . '%'))
+            ->groupBy('i.jenis_b3', 'i.satuan')
+            ->orderBy('i.jenis_b3')
+            ->selectRaw('i.jenis_b3 as jenis, i.satuan as satuan,
+                COALESCE(SUM(i.jumlah_verifikasi), 0) as jumlah,
+                COALESCE(SUM(i.subtotal), 0) as nilai')
+            ->get()
+            ->map(fn ($r) => [
+                'jenis'  => $r->jenis,
+                'satuan' => $r->satuan,
+                'jumlah' => (float) $r->jumlah,
+                'nilai'  => (float) $r->nilai,
+            ])
+            ->all();
+    }
+
+    /** Rekap per desa: ['desa', 'warga', 'pendaftaran', 'nilai']. */
+    public static function dataDesa(?int $idDesa = null, string $q = ''): array
+    {
+        return DB::table('b3_pendaftarans as p')
+            ->leftJoin('desa as d', 'd.id_desa', '=', 'p.id_desa')
+            ->leftJoin('b3_pendaftaran_items as i', 'i.id_pendaftaran', '=', 'p.id')
+            ->where('p.status', 'diverifikasi')
+            ->when($idDesa, fn ($x) => $x->where('p.id_desa', $idDesa))
+            ->when($q !== '', fn ($x) => $x->where('d.nama_desa', 'like', '%' . $q . '%'))
+            ->groupBy('p.id_desa', 'd.nama_desa')
+            ->orderBy('d.nama_desa')
+            ->selectRaw("COALESCE(d.nama_desa, '-') as desa,
+                COUNT(DISTINCT CONCAT(IFNULL(p.id_masyarakat, 0), '-', IFNULL(p.id_pns, 0))) as warga,
+                COUNT(DISTINCT p.id) as pendaftaran,
+                COALESCE(SUM(i.subtotal), 0) as nilai")
+            ->get()
+            ->map(fn ($r) => [
+                'desa'        => $r->desa,
+                'warga'       => (int) $r->warga,
+                'pendaftaran' => (int) $r->pendaftaran,
+                'nilai'       => (float) $r->nilai,
+            ])
+            ->all();
+    }
+
+    /** 1.50 -> "1,5", 20.00 -> "20" */
+    public static function angka($v): string
+    {
+        return rtrim(rtrim(number_format((float) $v, 2, ',', ''), '0'), ',');
+    }
 }
 
 /** Sheet 1: rekap per jenis B3 */
@@ -46,22 +107,18 @@ class B3RekapJenisSheet implements FromCollection, WithHeadings, WithTitle, With
 
     public function collection()
     {
-        $rows = DB::table('b3_pendaftaran_items as i')
-            ->join('b3_pendaftarans as p', 'p.id', '=', 'i.id_pendaftaran')
-            ->where('p.status', 'diverifikasi')
-            ->when($this->idDesa, fn ($q) => $q->where('p.id_desa', $this->idDesa))
-            ->groupBy('i.jenis_b3')
-            ->orderBy('i.jenis_b3')
-            ->selectRaw('i.jenis_b3, COALESCE(SUM(i.jumlah_verifikasi), 0) as jumlah, COALESCE(SUM(i.subtotal), 0) as nilai')
-            ->get()
-            ->map(fn ($r) => [$r->jenis_b3, (int) $r->jumlah, (float) $r->nilai]);
+        $data = B3RekapExport::dataJenis($this->idDesa);
+
+        $rows = collect($data)->map(fn ($r) => [
+            $r['jenis'],
+            $r['satuan'] ?: '-',
+            $r['jumlah'],
+            $r['nilai'],
+        ]);
 
         if ($rows->isNotEmpty()) {
-            $rows->push([
-                'Total',
-                $rows->sum(fn ($r) => $r[1]),
-                $rows->sum(fn ($r) => $r[2]),
-            ]);
+            // Jumlah tidak dijumlahkan (satuan berbeda); hanya nilai saldo yang dijumlahkan.
+            $rows->push(['Total', '', '', $rows->sum(fn ($r) => $r[3])]);
         }
 
         return $rows;
@@ -69,7 +126,7 @@ class B3RekapJenisSheet implements FromCollection, WithHeadings, WithTitle, With
 
     public function headings(): array
     {
-        return ['Jenis B3', 'Jumlah (item)', 'Nilai Saldo (Rp)'];
+        return ['Jenis B3', 'Satuan', 'Jumlah', 'Nilai Saldo (Rp)'];
     }
 
     public function title(): string
@@ -79,19 +136,22 @@ class B3RekapJenisSheet implements FromCollection, WithHeadings, WithTitle, With
 
     public function columnFormats(): array
     {
-        return ['C' => '"Rp" #,##0'];
+        return [
+            'C' => '#,##0.##',
+            'D' => '"Rp" #,##0',
+        ];
     }
 
     public function styles(Worksheet $sheet)
     {
-        $sheet->getStyle('A1:C1')->applyFromArray([
+        $sheet->getStyle('A1:D1')->applyFromArray([
             'font' => ['bold' => true, 'color' => ['rgb' => '1B2E22']],
             'fill' => ['fillType' => 'solid', 'startColor' => ['rgb' => '4FA574']],
         ]);
 
         $baris = $sheet->getHighestRow();
         if ($baris > 2) {
-            $sheet->getStyle("A{$baris}:C{$baris}")->getFont()->setBold(true);
+            $sheet->getStyle("A{$baris}:D{$baris}")->getFont()->setBold(true);
         }
 
         return [];
@@ -110,19 +170,8 @@ class B3RekapDesaSheet implements FromCollection, WithHeadings, WithTitle, WithS
 
     public function collection()
     {
-        $rows = DB::table('b3_pendaftarans as p')
-            ->leftJoin('desa as d', 'd.id_desa', '=', 'p.id_desa')
-            ->leftJoin('b3_pendaftaran_items as i', 'i.id_pendaftaran', '=', 'p.id')
-            ->where('p.status', 'diverifikasi')
-            ->when($this->idDesa, fn ($q) => $q->where('p.id_desa', $this->idDesa))
-            ->groupBy('p.id_desa', 'd.nama_desa')
-            ->orderBy('d.nama_desa')
-            ->selectRaw("COALESCE(d.nama_desa, '-') as desa,
-                COUNT(DISTINCT CONCAT(IFNULL(p.id_masyarakat, 0), '-', IFNULL(p.id_pns, 0))) as warga,
-                COALESCE(SUM(i.jumlah_verifikasi), 0) as item,
-                COALESCE(SUM(i.subtotal), 0) as nilai")
-            ->get()
-            ->map(fn ($r) => [$r->desa, (int) $r->warga, (int) $r->item, (float) $r->nilai]);
+        $rows = collect(B3RekapExport::dataDesa($this->idDesa))
+            ->map(fn ($r) => [$r['desa'], $r['warga'], $r['pendaftaran'], $r['nilai']]);
 
         if ($rows->isNotEmpty()) {
             $rows->push([
@@ -138,7 +187,7 @@ class B3RekapDesaSheet implements FromCollection, WithHeadings, WithTitle, WithS
 
     public function headings(): array
     {
-        return ['Desa', 'Jumlah Warga', 'Jumlah Item', 'Nilai Saldo (Rp)'];
+        return ['Desa', 'Jumlah Warga', 'Jumlah Pendaftaran', 'Nilai Saldo (Rp)'];
     }
 
     public function title(): string

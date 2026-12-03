@@ -1,16 +1,15 @@
 {{--
     B3: Penjemputan Berperiode - KERANGKA BERSAMA semua tab.
-    Isi tiap tab ada di Tabs/{Periode,Pendaftaran,Verifikasi,Rekap}.blade.php
-    Variabel $tab dikirim oleh controller/route: periode | pendaftaran | verifikasi | rekap
+    Isi tiap tab ada di tabs/{periode,pendaftaran}.blade.php
+    Variabel $tab dikirim oleh controller: periode | pendaftaran
 --}}
 @extends('layouts.admin')
 
-@section('title', 'Bank Sampah - B3')
+@section('title', 'B3 - Penjemputan')
 
 @push('styles')
     <link rel="stylesheet" href="{{ asset('css/b3.css?v=' . time()) }}">
     <link rel="stylesheet" href="{{ asset('css/b3-pendaftaran.css?v=' . time()) }}">
-    <link rel="stylesheet" href="{{ asset('css/b3-verifikasi.css?v=' . time()) }}">
 @endpush
 
 @section('content')
@@ -19,29 +18,25 @@
         $href = fn (string $name) => \Illuminate\Support\Facades\Route::has($name) ? route($name) : '#';
 
         $adminB3 = auth()->guard('admin')->user();
-        $desaB3 = ($adminB3 && method_exists($adminB3, 'isSubAdminDesa') && $adminB3->isSubAdminDesa() && $adminB3->id_desa)
-            ? $adminB3->id_desa : null;
+        $adalahSubDesa = $adminB3 && method_exists($adminB3, 'isSubAdminDesa') && $adminB3->isSubAdminDesa();
+        $desaB3 = ($adalahSubDesa && $adminB3->id_desa) ? $adminB3->id_desa : null;
         $jumlahBaru = \App\Models\B3Pendaftaran::jumlahBaru($desaB3);
 
         $daftarTab = [
-            'periode'     => ['Periode',     'admin.bank-sampah.b3.periode.index'],
-            'pendaftaran' => ['Pendaftaran', 'admin.bank-sampah.b3.pendaftaran.index'],
-            'verifikasi'  => ['Verifikasi',  'admin.bank-sampah.b3.verifikasi.index'],
-            'rekap'       => ['Rekap',       'admin.bank-sampah.b3.rekap.index'],
+            'periode'     => ['Periode',     'admin.b3.periode.index'],
+            'pendaftaran' => ['Pendaftaran', 'admin.b3.pendaftaran.index'],
         ];
 
-        // Sub admin desa hanya melihat tab Pendaftaran dan Rekap
-        $adalahSubDesa = $adminB3 && method_exists($adminB3, 'isSubAdminDesa') && $adminB3->isSubAdminDesa();
+        // Sub admin desa hanya melihat tab Pendaftaran
         if ($adalahSubDesa) {
-            $daftarTab = array_intersect_key($daftarTab, array_flip(['pendaftaran', 'rekap']));
+            $daftarTab = array_intersect_key($daftarTab, array_flip(['pendaftaran']));
+            $tab = 'pendaftaran';
         }
 
-        // Tab milik orang lain yang filenya masih kosong -> tampilkan penanda
-        $berkasTab = resource_path('views/admin/bank-sampah/B3/Tabs/' . ucfirst($tab) . '.blade.php');
-        $tabKosong = $tab !== 'pendaftaran' && (! is_file($berkasTab) || filesize($berkasTab) === 0);
-
-        // Tab Rekap untuk sub admin desa memakai tampilan sendiri
-        $viewTab = ($adalahSubDesa && $tab === 'rekap') ? 'Rekap-Sub-Desa' : ucfirst($tab);
+        // Jaga-jaga: nama tab yang tidak dikenal kembali ke Pendaftaran
+        if (! array_key_exists($tab, ['periode' => 1, 'pendaftaran' => 1])) {
+            $tab = 'pendaftaran';
+        }
     @endphp
 
     <div class="b3-top">
@@ -76,10 +71,6 @@
             <div class="b3-alert b3-alert--err" role="alert">{{ $errors->first() }}</div>
         @endif
 
-        @if ($tabKosong)
-            <p style="margin-top:28px;color:#555">Tab <strong>{{ ucfirst($tab) }}</strong> sedang dikerjakan.</p>
-        @else
-            @include('admin.bank-sampah.B3.Tabs.' . $viewTab)
-        @endif
+        @include('admin.b3.tabs.' . $tab)
     </div>
 @endsection
