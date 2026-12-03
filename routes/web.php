@@ -222,11 +222,14 @@ Route::prefix('admin')->name('admin.')->group(function () {
                 ->whereNumber('id')
                 ->name('periode.update');
 
-            // Jenis B3 (khusus super admin). Sementara hanya tampilan.
+            // Jenis B3 (khusus super admin)
             Route::prefix('jenis')->name('jenis.')->middleware('role:super_admin')->group(function () {
                 Route::get('/', [B3JenisController::class, 'index'])->name('index');
                 Route::get('/create', [B3JenisController::class, 'create'])->name('create');
+                Route::post('/', [B3JenisController::class, 'store'])->name('store');
                 Route::get('/{id}/edit', [B3JenisController::class, 'edit'])->whereNumber('id')->name('edit');
+                Route::put('/{id}', [B3JenisController::class, 'update'])->whereNumber('id')->name('update');
+                Route::delete('/{id}', [B3JenisController::class, 'destroy'])->whereNumber('id')->name('destroy');
             });
         });
 
