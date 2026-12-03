@@ -209,9 +209,17 @@ Route::prefix('admin')->name('admin.')->group(function () {
 
             // ── B3: modul sendiri (sejajar Bank Sampah) ──
         Route::prefix('b3')->name('b3.')->group(function () {
-            // Tab Pendaftaran
-            Route::get('/pendaftaran', [B3PendaftaranController::class, 'index'])->name('pendaftaran.index');
+            // Halaman Data Penjemputan B3 (halaman sendiri, terpisah dari Periode)
+            Route::get('/penjemputan', [B3PendaftaranController::class, 'index'])->name('penjemputan.index');
+
+            // Halaman Pendaftaran B3 (tab Pendaftaran, halaman sendiri - TIDAK lagi dialihkan ke Penjemputan)
+            Route::get('/pendaftaran', [B3PendaftaranController::class, 'pendaftaran'])->name('pendaftaran.index');
+
             Route::get('/pendaftaran/export', [B3PendaftaranController::class, 'export'])->name('pendaftaran.export');
+            Route::post('/pendaftaran/{id}/tugaskan', [B3PendaftaranController::class, 'tugaskan'])
+                ->whereNumber('id')
+                ->name('pendaftaran.tugaskan');
+
             // Tab Periode
             Route::get('/periode', [B3PeriodeController::class, 'index'])->name('periode.index');
             Route::post('/periode', [B3PeriodeController::class, 'store'])->name('periode.store');
