@@ -98,17 +98,16 @@ class B3PendaftaranController extends Controller
         $petugasDlh = Petugas::orderBy('nama_lengkap')
             ->get(['id_petugas', 'nama_lengkap']);
 
+        // Daftar periode untuk dropdown filter (sub admin desa hanya periode yang mencakup desanya)
         $periodes = collect();
         if (Schema::hasTable((new B3Periode)->getTable())) {
             $periodes = B3Periode::with('petugas')
-                ->when($desaTerkunci, fn ($q) => $q->whereHas(
-                    'desa',
-                    fn ($d) => $d->where('desa.id_desa', $desaTerkunci)
-                ))
+                ->when($desaTerkunci, fn ($q) => $q->whereHas('desa', fn ($d) => $d->where('desa.id_desa', $desaTerkunci)))
                 ->orderByDesc('tgl_buka')
                 ->get();
         }
 
+        // Petugas milik periode yang sedang difilter (dipakai tombol "Tugaskan" agar terisi otomatis)
         $petugasPeriode = $idPeriode
             ? optional($periodes->firstWhere('id_periode', $idPeriode))->petugas
             : null;

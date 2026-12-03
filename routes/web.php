@@ -220,7 +220,7 @@ Route::prefix('admin')->name('admin.')->group(function () {
                 ->whereNumber('id')
                 ->name('pendaftaran.tugaskan');
 
-            // Tab Periode
+            // Halaman Periode B3
             Route::get('/periode', [B3PeriodeController::class, 'index'])->name('periode.index');
             Route::post('/periode', [B3PeriodeController::class, 'store'])->name('periode.store');
             Route::post('/periode/{id}/tugaskan', [B3PeriodeController::class, 'tugaskan'])
