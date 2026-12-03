@@ -18,16 +18,16 @@ use Illuminate\Validation\Rule;
  *
  * Pemetaan status DB -> aplikasi:
  *   terdaftar / dijadwalkan            -> 'pending'  (belum dijemput)
- *   menunggu_verifikasi / diverifikasi -> 'selesai'  (sudah dijemput)
+ *   menunggu_verifikasi / diverifikasi / selesai -> 'selesai'  (sudah dijemput)
  *
- * Petugas hanya menandai "dijemput" (-> menunggu_verifikasi).
- * Status 'diverifikasi' hanya boleh diset admin di web (B3VerifikasiController).
+ * Petugas menyelesaikan pendaftaran saat penjemputan tanpa verifikasi saldo.
  */
 class B3PetugasController extends Controller
 {
     private const SUDAH_DITANGANI = [
         B3Pendaftaran::MENUNGGU_VERIFIKASI,
         B3Pendaftaran::DIVERIFIKASI,
+        B3Pendaftaran::SELESAI,
         B3Pendaftaran::TIDAK_ADA_DI_TEMPAT,
     ];
 
@@ -240,7 +240,7 @@ class B3PetugasController extends Controller
      *   id_petugas, status=selesai, berat_dijemput (atau est_berat, kompatibilitas), catatan_verifikasi,
      *   items = [{id, jumlah}, ...]  jumlah aktual per jenis (di multipart dikirim sebagai string JSON),
      *   foto  = file gambar bukti penjemputan (opsional di API; diwajibkan di aplikasi).
-     * Hasil: status -> menunggu_verifikasi (verifikasi akhir tetap oleh admin di web).
+     * Hasil: status -> selesai. B3 tidak melalui verifikasi saldo bank sampah.
      * Rute POST disediakan karena PHP tidak membaca multipart pada method PUT.
      */
     public function updateStatus(Request $request, $id)
@@ -312,8 +312,8 @@ class B3PetugasController extends Controller
                 ];
             }
 
-            if ($p->status === B3Pendaftaran::DIVERIFIKASI) {
-                return ['kode' => 409, 'pesan' => 'Data sudah diverifikasi admin dan tidak bisa diubah lagi.'];
+            if (in_array($p->status, [B3Pendaftaran::DIVERIFIKASI, B3Pendaftaran::SELESAI], true)) {
+                return ['kode' => 409, 'pesan' => 'Data penjemputan sudah selesai dan tidak bisa diubah lagi.'];
             }
 
             // Jumlah aktual per jenis -> b3_pendaftaran_items.jumlah_petugas
@@ -355,7 +355,7 @@ class B3PetugasController extends Controller
 
             // forceFill: tidak bergantung pada $fillable model
             $p->forceFill([
-                'status'             => B3Pendaftaran::MENUNGGU_VERIFIKASI,
+                'status'             => B3Pendaftaran::SELESAI,
                 'id_petugas'         => $idPetugas,
                 'berat_dijemput'     => $beratTotal,
                 'tgl_dijemput'       => now(),
@@ -377,7 +377,7 @@ class B3PetugasController extends Controller
         app(\App\Services\NotificationService::class)->sendB3(
             $pend->masyarakat ?? $pend->pns,
             '📦 Limbah B3 Sudah Dijemput',
-            'Limbah B3 Anda sudah dijemput petugas dan sedang menunggu verifikasi admin.',
+            'Limbah B3 Anda sudah dijemput petugas. Pendaftaran B3 telah selesai.',
             'b3_dijemput',
             $pend->id
         );

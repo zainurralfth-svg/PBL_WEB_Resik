@@ -28,7 +28,7 @@
 
 <dialog id="b3-periode-dialog" class="b3-dialog b3-dialog--periode" aria-labelledby="bp-judul"
     data-reopen="{{ old('_form') === 'buat-periode' ? '1' : '0' }}">
-    <form method="POST" action="{{ $rute('admin.bank-sampah.b3.periode.store') }}" id="bp-form" novalidate>
+    <form method="POST" action="{{ $rute('admin.b3.periode.store') }}" id="bp-form" novalidate>
         @csrf
         <input type="hidden" name="_form" value="buat-periode">
         <h2 id="bp-judul">Buat Periode</h2>

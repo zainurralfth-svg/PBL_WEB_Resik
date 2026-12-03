@@ -212,10 +212,6 @@ Route::prefix('admin')->name('admin.')->group(function () {
             // Tab Pendaftaran
             Route::get('/pendaftaran', [B3PendaftaranController::class, 'index'])->name('pendaftaran.index');
             Route::get('/pendaftaran/export', [B3PendaftaranController::class, 'export'])->name('pendaftaran.export');
-            Route::post('/pendaftaran/{id}/tugaskan', [B3PendaftaranController::class, 'tugaskan'])
-                ->whereNumber('id')
-                ->name('pendaftaran.tugaskan');
-
             // Tab Periode
             Route::get('/periode', [B3PeriodeController::class, 'index'])->name('periode.index');
             Route::post('/periode', [B3PeriodeController::class, 'store'])->name('periode.store');

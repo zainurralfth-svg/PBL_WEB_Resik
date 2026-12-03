@@ -266,7 +266,10 @@ class B3WargaController extends Controller
                 'id_desa'       => $idDesa ?: null,
                 'est_berat'     => $berat,
                 'est_liter'     => $liter,
-                'status'        => B3Pendaftaran::TERDAFTAR,
+                'status'        => $periode->id_petugas
+                    ? B3Pendaftaran::DIJADWALKAN
+                    : B3Pendaftaran::TERDAFTAR,
+                'tgl_dijadwalkan' => $periode->id_petugas ? now() : null,
             ]);
 
             foreach ($itemsFix as $row) {
@@ -358,26 +361,14 @@ class B3WargaController extends Controller
             'tanggal_tidak_ada'   => $this->fmt($b->tgl_tidak_ada, 'D MMM YYYY'),
             'status'              => $status,
             'alasan'              => $this->alasanTeks($b, $status),
-            'total_imbalan'       => $status === 'diverifikasi' ? (float) $b->total_imbalan : null,
-            'rincian_saldo'       => $status === 'diverifikasi' ? $this->rincianSaldo($b) : null,
+            'total_imbalan'       => null,
+            'rincian_saldo'       => null,
         ];
-    }
-
-    /** "Baterai 50 × Rp 1.000 + Lampu 15 × Rp 1.500" dari item yang sudah diverifikasi. */
-    private function rincianSaldo(B3Pendaftaran $b): ?string
-    {
-        $baris = $b->items
-            ->filter(fn ($i) => (float) $i->harga_satuan > 0 && (int) ($i->jumlah_verifikasi ?? 0) > 0)
-            ->map(fn ($i) => $i->jenis_b3 . ' ' . (int) $i->jumlah_verifikasi
-                . ' × Rp ' . number_format((float) $i->harga_satuan, 0, ',', '.'))
-            ->values();
-
-        return $baris->isEmpty() ? null : $baris->join(' + ');
     }
 
     /**
      * Status untuk mobile = status di database (terdaftar | dijadwalkan |
-     * menunggu_verifikasi | diverifikasi | tidak_sesuai | tidak_ada_di_tempat).
+     * menunggu_verifikasi | diverifikasi | selesai | tidak_sesuai | tidak_ada_di_tempat).
      * Data lama yang ditandai tidak sesuai sebelum status itu ada (punya alasan,
      * masih 'menunggu_verifikasi') tetap dibaca sebagai tidak_sesuai.
      */
@@ -416,6 +407,7 @@ class B3WargaController extends Controller
             'dijadwalkan'         => 'Dijadwalkan',
             'menunggu_verifikasi' => 'Menunggu verifikasi',
             'diverifikasi'        => 'Diverifikasi',
+            'selesai'             => 'Selesai',
             'tidak_sesuai'        => 'Tidak sesuai',
             'tidak_ada_di_tempat' => 'Tidak ada di tempat',
         ][$kode] ?? ucfirst(str_replace('_', ' ', $kode));

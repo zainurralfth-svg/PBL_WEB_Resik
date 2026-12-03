@@ -230,13 +230,28 @@ class B3PeriodeController extends Controller
             ],
         ]);
 
-        $periode = B3Periode::findOrFail($id);
+        $berhasil = DB::transaction(function () use ($id, $data) {
+            $periode = B3Periode::lockForUpdate()->findOrFail($id);
+            if ($periode->id_petugas) {
+                return false;
+            }
 
-        if ($periode->id_petugas) {
+            $periode->update(['id_petugas' => $data['id_petugas']]);
+
+            B3Pendaftaran::where('id_periode', $periode->id_periode)
+                ->whereIn('status', [B3Pendaftaran::TERDAFTAR, B3Pendaftaran::DIJADWALKAN])
+                ->update([
+                    'id_petugas' => null,
+                    'status' => B3Pendaftaran::DIJADWALKAN,
+                    'tgl_dijadwalkan' => now(),
+                ]);
+
+            return true;
+        });
+
+        if (! $berhasil) {
             return back()->with('error', 'Periode ini sudah punya petugas.');
         }
-
-        $periode->update(['id_petugas' => $data['id_petugas']]);
 
         // TODO: kirim notifikasi ke petugas yang ditugaskan.
 

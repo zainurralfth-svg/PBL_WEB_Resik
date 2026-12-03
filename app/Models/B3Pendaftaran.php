@@ -13,6 +13,7 @@ class B3Pendaftaran extends Model
     public const DIJADWALKAN = 'dijadwalkan';
     public const MENUNGGU_VERIFIKASI = 'menunggu_verifikasi';
     public const DIVERIFIKASI = 'diverifikasi';
+    public const SELESAI = 'selesai';
     public const TIDAK_ADA_DI_TEMPAT = 'tidak_ada_di_tempat';
     public const TIDAK_SESUAI = 'tidak_sesuai';
 
@@ -21,6 +22,7 @@ class B3Pendaftaran extends Model
         self::DIJADWALKAN => 'Dijadwalkan',
         self::MENUNGGU_VERIFIKASI => 'Menunggu verifikasi',
         self::DIVERIFIKASI => 'Diverifikasi',
+        self::SELESAI => 'Selesai',
         self::TIDAK_ADA_DI_TEMPAT => 'Tidak ada di tempat',
         self::TIDAK_SESUAI => 'Tidak sesuai',
     ];

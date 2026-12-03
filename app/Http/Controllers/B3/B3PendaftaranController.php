@@ -4,14 +4,12 @@ namespace App\Http\Controllers\B3;
 
 use App\Http\Controllers\Controller;
 use App\Models\B3Pendaftaran;
+use App\Models\B3Periode;
 use App\Models\Desa;
-use App\Models\Petugas;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
-use Illuminate\Validation\Rule;
 
 /**
  * Tab "Pendaftaran" pada halaman B3: Penjemputan Berperiode.
@@ -35,16 +33,16 @@ class B3PendaftaranController extends Controller
                 'tab' => 'pendaftaran',
                 'pendaftarans' => new LengthAwarePaginator([], 0, 15),
                 'desas' => $desas,
-                'petugasDlh' => collect(),
+                'periodes' => collect(),
                 'tabelBelumAda' => true,
             ]);
         }
 
-        $query = B3Pendaftaran::with(['masyarakat', 'pns', 'desa', 'petugas', 'items'])
+        $query = B3Pendaftaran::with(['masyarakat', 'pns', 'desa', 'petugas', 'periode.petugas', 'items'])
             ->untukDesa($desaTerkunci);
 
-        if ($request->filled('periode')) {
-            $query->where('id_periode', (int) $request->query('periode'));
+        if ($request->filled('periode_id')) {
+            $query->where('id_periode', (int) $request->query('periode_id'));
         }
 
         if ($request->filled('desa_id')) {
@@ -62,60 +60,24 @@ class B3PendaftaranController extends Controller
 
         // Yang perlu ditindaklanjuti tampil paling atas (semua status disebut supaya urutannya pasti)
         $pendaftarans = $query
-            ->orderByRaw("FIELD(status, 'terdaftar', 'dijadwalkan', 'tidak_ada_di_tempat', 'menunggu_verifikasi', 'tidak_sesuai', 'diverifikasi')")
+            ->orderByRaw("FIELD(status, 'terdaftar', 'dijadwalkan', 'tidak_ada_di_tempat', 'menunggu_verifikasi', 'tidak_sesuai', 'diverifikasi', 'selesai')")
             ->orderByDesc('id')
             ->paginate(15)
             ->withQueryString();
 
-        $petugasDlh = Petugas::orderBy('nama_lengkap')
-            ->get(['id_petugas', 'nama_lengkap']);
+        $periodes = Schema::hasTable('b3_periode')
+            ? B3Periode::with('petugas')
+                ->when($desaTerkunci, fn ($q) => $q->whereHas(
+                    'desa',
+                    fn ($d) => $d->where('desa.id_desa', $desaTerkunci)
+                ))
+                ->orderByDesc('tgl_buka')
+                ->get()
+            : collect();
 
-        return view('admin.B3.Index', compact('pendaftarans', 'desas', 'petugasDlh') + [
+        return view('admin.B3.Index', compact('pendaftarans', 'desas', 'periodes') + [
             'tab' => 'pendaftaran',
             'tabelBelumAda' => false,
         ]);
-    }
-
-    /**
-     * Tugaskan petugas DLH. Status: terdaftar -> dijadwalkan.
-     */
-    public function tugaskan(Request $request, $id)
-    {
-        $data = $request->validate([
-            'id_petugas' => [
-                'required',
-                'integer',
-                Rule::exists('petugas', 'id_petugas'),
-            ],
-        ]);
-
-        /** @var \App\Models\Admin|null $admin */
-        $admin = Auth::guard('admin')->user();
-
-        $berhasil = DB::transaction(function () use ($id, $data, $admin) {
-            // Kunci baris supaya dua admin tidak menugaskan data yang sama bersamaan
-            $pendaftaran = B3Pendaftaran::lockForUpdate()->findOrFail($id);
-
-            if ($admin && $admin->isSubAdminDesa() && $admin->id_desa != $pendaftaran->id_desa) {
-                abort(403, 'Pendaftaran ini bukan di desa Anda.');
-            }
-
-            if ($pendaftaran->status !== B3Pendaftaran::TERDAFTAR) {
-                return false;
-            }
-
-            $pendaftaran->update([
-                'id_petugas' => $data['id_petugas'],
-                'status' => B3Pendaftaran::DIJADWALKAN,
-            ]);
-
-            return true;
-        });
-
-        if (! $berhasil) {
-            return back()->with('error', 'Pendaftaran ini sudah ditugaskan sebelumnya.');
-        }
-
-        return back()->with('success', 'Petugas berhasil ditugaskan.');
     }
 }
