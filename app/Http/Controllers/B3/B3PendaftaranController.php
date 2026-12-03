@@ -4,6 +4,7 @@ namespace App\Http\Controllers\B3;
 
 use App\Http\Controllers\Controller;
 use App\Models\B3Pendaftaran;
+use App\Models\B3Periode;
 use App\Models\Desa;
 use App\Models\Petugas;
 use Illuminate\Http\Request;
@@ -14,11 +15,31 @@ use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\Rule;
 
 /**
- * Tab "Pendaftaran" pada halaman B3: Penjemputan Berperiode.
+ * Halaman "Data Penjemputan B3" (halaman sendiri, terpisah dari halaman Periode).
  */
 class B3PendaftaranController extends Controller
 {
+    /**
+     * Halaman "Data Penjemputan B3" (halaman sendiri).
+     */
     public function index(Request $request)
+    {
+        return $this->tampilkan($request, 'admin.b3.penjemputan.index', [], false);
+    }
+
+    /**
+     * Halaman "Pendaftaran" B3 (tab Pendaftaran di samping tab Periode).
+     */
+    public function pendaftaran(Request $request)
+    {
+        return $this->tampilkan($request, 'admin.B3.Index', ['tab' => 'pendaftaran'], true);
+    }
+
+    /**
+     * Pendaftaran = hanya status 'terdaftar' (belum ditugaskan).
+     * Data Penjemputan = semua status selain 'terdaftar' (sudah masuk proses penjemputan).
+     */
+    private function tampilkan(Request $request, string $view, array $extra = [], bool $hanyaBaru = true)
     {
         /** @var \App\Models\Admin|null $admin */
         $admin = Auth::guard('admin')->user();
@@ -31,11 +52,12 @@ class B3PendaftaranController extends Controller
             ->get(['id_desa', 'nama_desa']);
 
         if (! Schema::hasTable('b3_pendaftarans')) {
-            return view('admin.B3.Index', [
-                'tab' => 'pendaftaran',
+            return view($view, $extra + [
                 'pendaftarans' => new LengthAwarePaginator([], 0, 15),
                 'desas' => $desas,
                 'petugasDlh' => collect(),
+                'periodes' => collect(),
+                'petugasPeriode' => null,
                 'tabelBelumAda' => true,
             ]);
         }
@@ -43,8 +65,17 @@ class B3PendaftaranController extends Controller
         $query = B3Pendaftaran::with(['masyarakat', 'pns', 'desa', 'petugas', 'items'])
             ->untukDesa($desaTerkunci);
 
-        if ($request->filled('periode')) {
-            $query->where('id_periode', (int) $request->query('periode'));
+        // Pisahkan isi dua halaman berdasarkan status
+        if ($hanyaBaru) {
+            $query->where('status', B3Pendaftaran::TERDAFTAR);
+        } else {
+            $query->where('status', '!=', B3Pendaftaran::TERDAFTAR);
+        }
+
+        // Form filter memakai nama "periode_id"; "periode" dipertahankan agar link lama tetap jalan
+        $idPeriode = (int) ($request->query('periode_id') ?: $request->query('periode'));
+        if ($idPeriode) {
+            $query->where('id_periode', $idPeriode);
         }
 
         if ($request->filled('desa_id')) {
@@ -70,8 +101,21 @@ class B3PendaftaranController extends Controller
         $petugasDlh = Petugas::orderBy('nama_lengkap')
             ->get(['id_petugas', 'nama_lengkap']);
 
-        return view('admin.B3.Index', compact('pendaftarans', 'desas', 'petugasDlh') + [
-            'tab' => 'pendaftaran',
+        // Daftar periode untuk dropdown filter (sub admin desa hanya periode yang mencakup desanya)
+        $periodes = collect();
+        if (Schema::hasTable((new B3Periode)->getTable())) {
+            $periodes = B3Periode::with('petugas')
+                ->when($desaTerkunci, fn ($q) => $q->whereHas('desa', fn ($d) => $d->where('desa.id_desa', $desaTerkunci)))
+                ->orderByDesc('tgl_buka')
+                ->get();
+        }
+
+        // Petugas milik periode yang sedang difilter (dipakai tombol "Tugaskan" agar terisi otomatis)
+        $petugasPeriode = $idPeriode
+            ? optional($periodes->firstWhere('id_periode', $idPeriode))->petugas
+            : null;
+
+        return view($view, $extra + compact('pendaftarans', 'desas', 'petugasDlh', 'periodes', 'petugasPeriode') + [
             'tabelBelumAda' => false,
         ]);
     }

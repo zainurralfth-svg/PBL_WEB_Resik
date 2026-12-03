@@ -101,8 +101,8 @@
                 </a>
                 <ul class="sub-menu">
                     <li>
-                        <a href="{{ route('admin.b3.pendaftaran.index') }}"
-                            class="{{ request()->routeIs('admin.b3.periode*', 'admin.b3.pendaftaran*') ? 'active' : '' }}">
+                        <a href="{{ route('admin.b3.penjemputan.index') }}"
+                            class="{{ request()->routeIs('admin.b3.penjemputan*') ? 'active' : '' }}">
                             Data Penjemputan B3
                         </a>
                     </li>
@@ -116,7 +116,7 @@
                     @endif
                     <li>
                         <a href="{{ route('admin.b3.periode.index') }}"
-                            class="{{  request()->routeIs('admin.b3.periode*') ? 'active' : '' }}">
+                            class="{{  request()->routeIs('admin.b3.periode*', 'admin.b3.pendaftaran*') ? 'active' : '' }}">
                             Periode
                         </a>
                     </li>
