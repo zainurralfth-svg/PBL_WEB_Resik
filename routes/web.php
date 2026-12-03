@@ -20,14 +20,15 @@ use App\Http\Controllers\Admin\JenisSampahController;
 use App\Http\Controllers\Admin\NotificationController;
 use App\Http\Controllers\Admin\SubAdminController;
 use App\Http\Controllers\Admin\SubAdminDashboardController;
+use App\Http\Controllers\B3\B3JenisController;
 
 // ✅ BankSampah Controllers
 use App\Http\Controllers\BankSampah\PenarikanController;
 use App\Http\Controllers\BankSampah\PenjemputanController;
-use App\Http\Controllers\BankSampah\B3Controller;
-use App\Http\Controllers\BankSampah\B3PendaftaranController;
 use App\Http\Controllers\BankSampah\SetorController;
 
+use App\Http\Controllers\B3\B3PeriodeController;
+use App\Http\Controllers\B3\B3PendaftaranController;
 
 /*
 |--------------------------------------------------------------------------
@@ -206,7 +207,7 @@ Route::prefix('admin')->name('admin.')->group(function () {
             Route::get('/tarik', [PenarikanController::class, 'index'])->name('shortcut.tarik');
         }); // ← ✅ TUTUP group bank-sampah (SEMUA route bank sampah harus di dalam sini!)
 
-                // ── B3: modul sendiri (sejajar Bank Sampah) ──
+            // ── B3: modul sendiri (sejajar Bank Sampah) ──
         Route::prefix('b3')->name('b3.')->group(function () {
             // Tab Pendaftaran
             Route::get('/pendaftaran', [B3PendaftaranController::class, 'index'])->name('pendaftaran.index');
@@ -216,14 +217,21 @@ Route::prefix('admin')->name('admin.')->group(function () {
                 ->name('pendaftaran.tugaskan');
 
             // Tab Periode
-            Route::get('/periode', [B3Controller::class, 'index'])->name('periode.index');
-            Route::post('/periode', [B3Controller::class, 'store'])->name('periode.store');
-            Route::post('/periode/{id}/tugaskan', [B3Controller::class, 'tugaskan'])
+            Route::get('/periode', [B3PeriodeController::class, 'index'])->name('periode.index');
+            Route::post('/periode', [B3PeriodeController::class, 'store'])->name('periode.store');
+            Route::post('/periode/{id}/tugaskan', [B3PeriodeController::class, 'tugaskan'])
                 ->whereNumber('id')
                 ->name('periode.tugaskan');
-            Route::put('/periode/{id}', [B3Controller::class, 'update'])
+            Route::put('/periode/{id}', [B3PeriodeController::class, 'update'])
                 ->whereNumber('id')
                 ->name('periode.update');
+
+            // Jenis B3 (khusus super admin). Sementara hanya tampilan.
+            Route::prefix('jenis')->name('jenis.')->middleware('role:super_admin')->group(function () {
+                Route::get('/', [B3JenisController::class, 'index'])->name('index');
+                Route::get('/create', [B3JenisController::class, 'create'])->name('create');
+                Route::get('/{id}/edit', [B3JenisController::class, 'edit'])->whereNumber('id')->name('edit');
+            });
         });
 
         Route::get('/notifications/counts', [NotificationController::class, 'getCounts']);

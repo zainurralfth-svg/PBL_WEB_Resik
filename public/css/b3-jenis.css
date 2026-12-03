@@ -1,0 +1,40 @@
+/* Jenis B3: pelengkap jenis-sampah.css (tabel, form, modal dipakai dari sana) */
+.b3j-alert{margin:14px 0 0;padding:10px 14px;border-radius:8px;font-size:.88rem}
+.b3j-alert--ok{background:#dff3e5;color:#1b5e32}
+.b3j-alert--err{background:#fde3e1;color:#8a1f1a}
+
+.b3j-info{display:flex;gap:12px;align-items:flex-start;margin:16px 0;padding:12px 16px;background:#eef7f1;border:1px solid #cfe8d8;border-radius:10px;color:#1b5e32;font-size:.85rem;line-height:1.5}
+.b3j-info i{margin-top:3px}
+.b3j-info strong{display:block;margin-bottom:2px}
+
+.b3j-badge{display:inline-block;padding:3px 10px;border-radius:999px;font-size:.75rem;font-weight:600;white-space:nowrap}
+.b3j-badge--kg{background:#e3f1e8;color:#1b5e32}
+.b3j-badge--lt{background:#e1effa;color:#0d4f8b}
+.b3j-badge--lain{background:#efefef;color:#555}
+.b3j-badge--aktif{background:#dff3e5;color:#1b5e32}
+.b3j-badge--off{background:#fde3e1;color:#8a1f1a}
+.b3j-isian{font-size:.8rem;color:#555}
+
+/* Pilihan satuan berupa kartu */
+.b3j-satuan{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
+.b3j-satuan__item{position:relative;display:block;cursor:pointer}
+.b3j-satuan__item input{position:absolute;opacity:0;pointer-events:none}
+.b3j-satuan__box{display:flex;flex-direction:column;gap:4px;height:100%;padding:12px 14px;background:#fff;border:1.5px solid #d6d6d6;border-radius:12px;transition:border-color .15s,background .15s}
+.b3j-satuan__box strong{font-size:.95rem;color:#222}
+.b3j-satuan__box small{font-size:.76rem;color:#6b6b6b;line-height:1.35}
+.b3j-satuan__item:hover .b3j-satuan__box{border-color:#2e8b57}
+.b3j-satuan__item input:checked + .b3j-satuan__box{background:#e8f5ec;border-color:#2e8b57;box-shadow:0 0 0 2px rgba(46,139,87,.18)}
+.b3j-satuan__item input:checked + .b3j-satuan__box strong{color:#1b5e32}
+.b3j-satuan__item input:focus-visible + .b3j-satuan__box{outline:3px solid #2e8b57;outline-offset:2px}
+
+/* Pratinjau isian di form warga */
+.b3j-hasil{display:flex;gap:10px;align-items:center;margin-top:12px;padding:10px 14px;background:#f7f7f2;border:1px dashed #b9c9bd;border-radius:10px;font-size:.84rem;color:#333}
+.b3j-hasil i{color:#2e8b57}
+
+/* Upload foto */
+.b3j-foto{position:relative;display:none;margin-top:14px;text-align:center}
+.b3j-foto.is-on{display:block}
+.b3j-foto__wrap{position:relative;display:inline-block}
+.b3j-foto img{display:block;max-width:180px;height:auto;border-radius:8px;border:2px solid #e5e7eb}
+.b3j-foto__hapus{position:absolute;top:-8px;right:-8px;width:26px;height:26px;display:flex;align-items:center;justify-content:center;border:2px solid #fff;border-radius:50%;background:#dc3545;color:#fff;font-size:18px;line-height:1;cursor:pointer;box-shadow:0 2px 4px rgba(0,0,0,.2)}
+.b3j-foto__gagal{display:none;font-size:.8rem;color:#8a1f1a}

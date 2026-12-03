@@ -105,7 +105,20 @@
                             Data Penjemputan B3
                         </a>
                     </li>
-                    {{-- Jenis B3 ditambahkan setelah CRUD-nya jadi --}}
+                    @if(!$isSubAdmin)
+                    <li>
+                        <a href="{{ route('admin.b3.jenis.index') }}"
+                            class="{{ request()->routeIs('admin.b3.jenis*') ? 'active' : '' }}">
+                            Jenis B3
+                        </a>
+                    </li>
+                    @endif
+                    <li>
+                        <a href="{{ route('admin.b3.periode.index') }}"
+                            class="{{  request()->routeIs('admin.b3.periode*') ? 'active' : '' }}">
+                            Periode
+                        </a>
+                    </li>
                 </ul>
             </li>
 
