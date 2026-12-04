@@ -57,16 +57,18 @@
                             Data Setor
                         </a>
                     </li>
-                    {{-- Data Penarikan tampil untuk semua admin (sub admin hanya melihat wilayahnya sendiri) --}}
-                    <li>
-                        <a href="{{ route('admin.bank-sampah.penarikan.index') }}"
-                            class="{{ request()->routeIs('admin.bank-sampah.penarikan.index') ? 'active' : '' }}">
-                            Data Penarikan
-                        </a>
-                        <span class="notif-badge-wrapper" onclick="openNotifModal('penarikan')" title="Lihat notifikasi">
-                            <span id="badge-penarikan" class="notif-badge" style="display:none;">0</span>
-                        </span>
-                    </li>
+                    {{-- Data Penarikan hanya untuk super admin --}}
+                    @if(!$isSubAdmin)
+                        <li>
+                            <a href="{{ route('admin.bank-sampah.penarikan.index') }}"
+                                class="{{ request()->routeIs('admin.bank-sampah.penarikan.index') ? 'active' : '' }}">
+                                Data Penarikan
+                            </a>
+                            <span class="notif-badge-wrapper" onclick="openNotifModal('penarikan')" title="Lihat notifikasi">
+                                <span id="badge-penarikan" class="notif-badge" style="display:none;">0</span>
+                            </span>
+                        </li>
+                    @endif
                     {{-- Jenis & Harga Sampah dan Penjemputan hanya untuk super admin --}}
                     @if(!$isSubAdmin)
                         <li>
@@ -89,7 +91,7 @@
                     @endif
                 </ul>
             </li>
-
+        @if(!$isSubAdmin)
             <li class="nav-item has-dropdown {{ request()->routeIs('admin.b3*') ? 'active open' : '' }}">
                 <a href="javascript:void(0)" class="dropdown-toggle" aria-expanded="false"
                     onclick="toggleDropdown(this)">
@@ -122,7 +124,7 @@
                     </li>
                 </ul>
             </li>
-
+        @endif
             {{-- ✅ MENU HANYA UNTUK SUPER ADMIN --}}
             @if(!$isSubAdmin)
                 <!-- Fungsi: Menu Artikel Edukasi dengan wildcard route matching -->

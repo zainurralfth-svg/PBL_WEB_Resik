@@ -160,9 +160,8 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::prefix('bank-sampah')->name('bank-sampah.')->group(function () {
 
             // ── Penarikan (Withdrawal) ──
-            Route::prefix('penarikan')->name('penarikan.')->group(function () {
+            Route::prefix('penarikan')->name('penarikan.')->middleware('role:super_admin')->group(function () {
                 Route::get('/', [PenarikanController::class, 'index'])->name('index');
-
                 // ✅ Export HARUS di atas {id} agar tidak tertangkap route {id}
                 Route::get('/export', [PenarikanController::class, 'export'])->name('export');
 
@@ -208,7 +207,7 @@ Route::prefix('admin')->name('admin.')->group(function () {
         }); // ← ✅ TUTUP group bank-sampah (SEMUA route bank sampah harus di dalam sini!)
 
             // ── B3: modul sendiri (sejajar Bank Sampah) ──
-        Route::prefix('b3')->name('b3.')->group(function () {
+        Route::prefix('b3')->name('b3.')->middleware('role:super_admin')->group(function () {
             // Halaman Data Penjemputan B3 (halaman sendiri, terpisah dari Periode)
             Route::get('/penjemputan', [B3PendaftaranController::class, 'index'])->name('penjemputan.index');
 

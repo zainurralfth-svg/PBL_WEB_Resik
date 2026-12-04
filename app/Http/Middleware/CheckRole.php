@@ -36,7 +36,8 @@ class CheckRole
         if (in_array($admin->role, $roles)) {
             return $next($request);
         }
+            $tujuan = $admin->isSubAdminDesa() ? 'admin.sub-admin.dashboard' : 'admin.dashboard';
 
-        return redirect()->route('admin.dashboard')->with('error', 'Akses ditolak.');
+        return redirect()->route($tujuan)->with('error', 'Akses ditolak.');
     }
 }
