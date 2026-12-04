@@ -26,6 +26,13 @@
             enctype="multipart/form-data">
             @csrf
             @method('PUT')
+                @if ($errors->any())
+                    <div style="background:#fee2e2;color:#991b1b;padding:10px 14px;border-radius:8px;margin-bottom:12px;font-size:13px;">
+                        @foreach ($errors->all() as $e)
+                            <div>{{ $e }}</div>
+                        @endforeach
+                    </div>
+                @endif  
 
             <!-- Upload Gambar -->
             <div class="form-group full-width">
@@ -51,13 +58,13 @@
                                 {{-- ✅ TOMBOL HAPUS GAMBAR (X) --}}
                                 <button type="button" id="remove-image-btn"
                                     style="position: absolute; top: -8px; right: -8px; 
-                       background: #dc3545; color: white; 
-                       border: 2px solid white; border-radius: 50%; 
-                       width: 26px; height: 26px; 
-                       cursor: pointer; display: flex; 
-                       align-items: center; justify-content: center;
-                       font-size: 18px; line-height: 1;
-                       box-shadow: 0 2px 4px rgba(0,0,0,0.2);"
+                                    background: #dc3545; color: white; 
+                                    border: 2px solid white; border-radius: 50%; 
+                                    width: 26px; height: 26px; 
+                                    cursor: pointer; display: flex; 
+                                    align-items: center; justify-content: center;
+                                    font-size: 18px; line-height: 1;
+                                    box-shadow: 0 2px 4px rgba(0,0,0,0.2);"
                                     title="Hapus foto">
                                     &times;
                                 </button>
@@ -88,10 +95,9 @@
                         <label>Satuan <span class="required">*</span></label>
                         <select name="satuan" required>
                             <option value="">Pilih Satuan</option>
-                            <option value="Kg" {{ old('satuan', $jenisSampah->satuan) == 'Kg' ? 'selected' : '' }}>Kg
-                                (Kilogram)</option>
-                            <option value="Lt" {{ old('satuan', $jenisSampah->satuan) == 'Lt' ? 'selected' : '' }}>Lt
-                                (Liter)</option>
+                            @foreach (['Kg' => 'Kg (Kilogram)', 'Lt' => 'Lt (Liter)', 'Pcs' => 'Pcs (Buah)', 'Pack' => 'Pack', 'Lusin' => 'Lusin'] as $val => $label)
+                                <option value="{{ $val }}" {{ old('satuan', $jenisSampah->satuan) == $val ? 'selected' : '' }}>{{ $label }}</option>
+                            @endforeach
                         </select>
                         @error('satuan')
                             <span class="invalid-feedback">{{ $message }}</span>
@@ -107,6 +113,16 @@
                         @enderror
                     </div>
                 </div>
+
+                @if ($jenisSampah->kategori === 'b3')
+                <div class="form-group">
+                    <label>Status</label>
+                    <select name="aktif">
+                        <option value="1" {{ old('aktif', (int) $jenisSampah->aktif) == 1 ? 'selected' : '' }}>Aktif (muncul di form warga)</option>
+                        <option value="0" {{ old('aktif', (int) $jenisSampah->aktif) == 0 ? 'selected' : '' }}>Nonaktif</option>
+                    </select>
+                </div>
+                @endif
 
                 <!-- Tombol Aksi -->
                 <div class="form-actions">
@@ -186,8 +202,10 @@
                     reader.onload = function(e) {
                         // Jika ada gambar lama, ganti dengan preview baru
                         if (currentImage) {
-                            currentImage.src = e.target.result;
+                            currentImage.onerror = null;
+                            currentImage.style.visibility = 'visible';
                             currentImage.style.display = 'block';
+                            currentImage.src = e.target.result;
 
                             // Tampilkan kembali tombol hapus jika sebelumnya disembunyikan
                             if (removeBtn) {

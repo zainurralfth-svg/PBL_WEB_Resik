@@ -1,0 +1,222 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Http\Controllers\B3\B3PeriodeController;
+use App\Services\NotificationService;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\Schema;
+use Mockery;
+use Tests\TestCase;
+
+class B3PickupCompletionTest extends TestCase
+{
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        config([
+            'database.default' => 'sqlite',
+            'database.connections.sqlite.database' => ':memory:',
+        ]);
+        DB::purge('sqlite');
+        DB::setDefaultConnection('sqlite');
+
+        $this->createSchema();
+    }
+
+    public function test_b3_pickup_completes_without_crediting_bank_sampah_balance(): void
+    {
+        $desaId = DB::table('desa')->insertGetId(['nama_desa' => 'Desa Uji'], 'id_desa');
+        $masyarakatId = DB::table('masyarakat')->insertGetId([
+            'nama' => 'Warga Uji',
+            'no_telepon' => '08123456789',
+            'alamat' => 'Alamat Uji',
+            'saldo' => 12500,
+        ], 'id_masyarakat');
+        $periodeId = DB::table('b3_periode')->insertGetId([
+            'tgl_buka' => now()->subDays(5)->toDateString(),
+            'tgl_tutup' => now()->subDays(2)->toDateString(),
+            'tgl_jemput' => now()->toDateString(),
+            'selesai_at' => null,
+        ], 'id_periode');
+        $pendaftaranId = DB::table('b3_pendaftarans')->insertGetId([
+            'id_periode' => $periodeId,
+            'id_masyarakat' => $masyarakatId,
+            'id_desa' => $desaId,
+            'id_petugas' => 7,
+            'status' => 'dijadwalkan',
+        ]);
+        $itemId = DB::table('b3_pendaftaran_items')->insertGetId([
+            'id_pendaftaran' => $pendaftaranId,
+            'jenis_b3' => 'Baterai',
+            'jumlah' => 0,
+            'satuan' => 'Pcs',
+        ]);
+
+        $notifications = Mockery::mock(NotificationService::class);
+        $notifications->shouldReceive('sendB3')->once();
+        $this->app->instance(NotificationService::class, $notifications);
+
+        $this->postJson("/api/petugas/b3-tasks/{$pendaftaranId}/status", [
+            'id_petugas' => 7,
+            'status' => 'selesai',
+            'items' => [['id' => $itemId, 'jumlah' => 2]],
+        ])->assertOk()
+            ->assertJsonPath('data.status_db', 'selesai')
+            ->assertJsonPath('data.status', 'selesai');
+
+        $this->assertSame(12500.0, (float) DB::table('masyarakat')->where('id_masyarakat', $masyarakatId)->value('saldo'));
+
+        $this->getJson("/api/b3/{$pendaftaranId}")
+            ->assertOk()
+            ->assertJsonPath('data.status', 'selesai')
+            ->assertJsonPath('data.total_imbalan', null)
+            ->assertJsonPath('data.rincian_saldo', null);
+    }
+
+    public function test_legacy_pickup_statuses_are_normalized_without_losing_rejection_status(): void
+    {
+        $menungguId = DB::table('b3_pendaftarans')->insertGetId([
+            'id_periode' => 1,
+            'status' => 'menunggu_verifikasi',
+        ]);
+        $tidakSesuaiId = DB::table('b3_pendaftarans')->insertGetId([
+            'id_periode' => 1,
+            'status' => 'menunggu_verifikasi',
+            'alasan_tidak_sesuai' => 'Jenis tidak sesuai',
+        ]);
+        $diverifikasiId = DB::table('b3_pendaftarans')->insertGetId([
+            'id_periode' => 1,
+            'status' => 'diverifikasi',
+        ]);
+
+        $migration = require base_path('database/migrations/2026_12_03_000003_normalize_legacy_b3_statuses.php');
+        $migration->up();
+
+        $this->assertSame('selesai', DB::table('b3_pendaftarans')->where('id', $menungguId)->value('status'));
+        $this->assertSame('tidak_sesuai', DB::table('b3_pendaftarans')->where('id', $tidakSesuaiId)->value('status'));
+        $this->assertSame('selesai', DB::table('b3_pendaftarans')->where('id', $diverifikasiId)->value('status'));
+    }
+
+    public function test_assigning_a_period_schedules_all_pending_registrations_under_one_petugas(): void
+    {
+        $this->assertFalse(Route::has('admin.b3.pendaftaran.tugaskan'));
+
+        DB::table('petugas')->insert([
+            'id_petugas' => 7,
+            'nama_lengkap' => 'Petugas Uji',
+            'level' => 'petugas_dlh',
+        ]);
+        $periodeId = DB::table('b3_periode')->insertGetId([
+            'tgl_buka' => now()->subDays(5)->toDateString(),
+            'tgl_tutup' => now()->subDays(2)->toDateString(),
+            'tgl_jemput' => now()->toDateString(),
+            'selesai_at' => null,
+        ], 'id_periode');
+        $terdaftarId = DB::table('b3_pendaftarans')->insertGetId([
+            'id_periode' => $periodeId,
+            'status' => 'terdaftar',
+        ]);
+        $dijadwalkanId = DB::table('b3_pendaftarans')->insertGetId([
+            'id_periode' => $periodeId,
+            'id_petugas' => 99,
+            'status' => 'dijadwalkan',
+        ]);
+
+        $this->withoutMiddleware()
+            ->post("/admin/b3/periode/{$periodeId}/tugaskan", ['id_petugas' => 7])
+            ->assertRedirect();
+
+        $this->assertDatabaseHas('b3_periode', [
+            'id_periode' => $periodeId,
+            'id_petugas' => 7,
+        ]);
+        foreach ([$terdaftarId, $dijadwalkanId] as $pendaftaranId) {
+            $this->assertDatabaseHas('b3_pendaftarans', [
+                'id' => $pendaftaranId,
+                'status' => 'dijadwalkan',
+                'id_petugas' => null,
+            ]);
+        }
+    }
+
+    private function createSchema(): void
+    {
+        Schema::create('desa', function (Blueprint $table) {
+            $table->increments('id_desa');
+            $table->string('nama_desa');
+        });
+
+        Schema::create('masyarakat', function (Blueprint $table) {
+            $table->increments('id_masyarakat');
+            $table->string('nama');
+            $table->string('no_telepon')->nullable();
+            $table->string('alamat')->nullable();
+            $table->decimal('saldo', 12, 2)->default(0);
+        });
+
+        Schema::create('pns', function (Blueprint $table) {
+            $table->increments('id_pns');
+            $table->string('nama')->nullable();
+            $table->string('no_telepon')->nullable();
+            $table->string('alamat')->nullable();
+        });
+
+        Schema::create('petugas', function (Blueprint $table) {
+            $table->increments('id_petugas');
+            $table->string('nama_lengkap')->nullable();
+            $table->string('level')->nullable();
+        });
+
+        Schema::create('b3_periode', function (Blueprint $table) {
+            $table->increments('id_periode');
+            $table->date('tgl_buka');
+            $table->date('tgl_tutup');
+            $table->date('tgl_jemput');
+            $table->timestamp('selesai_at')->nullable();
+            $table->unsignedInteger('id_petugas')->nullable();
+            $table->timestamps();
+        });
+
+        Schema::create('b3_pendaftarans', function (Blueprint $table) {
+            $table->increments('id');
+            $table->unsignedInteger('id_periode');
+            $table->unsignedInteger('id_masyarakat')->nullable();
+            $table->unsignedInteger('id_pns')->nullable();
+            $table->unsignedInteger('id_desa')->nullable();
+            $table->string('status');
+            $table->unsignedInteger('id_petugas')->nullable();
+            $table->decimal('est_berat', 8, 2)->default(0);
+            $table->decimal('est_liter', 8, 2)->default(0);
+            $table->decimal('berat_dijemput', 8, 2)->nullable();
+            $table->decimal('berat_verifikasi', 8, 2)->nullable();
+            $table->decimal('total_imbalan', 12, 2)->default(0);
+            $table->text('catatan_verifikasi')->nullable();
+            $table->timestamp('tgl_verifikasi')->nullable();
+            $table->timestamp('tgl_dijemput')->nullable();
+            $table->timestamp('tgl_dijadwalkan')->nullable();
+            $table->string('foto_bukti')->nullable();
+            $table->string('alasan_tidak_ada')->nullable();
+            $table->text('catatan_tidak_ada')->nullable();
+            $table->timestamp('tgl_tidak_ada')->nullable();
+            $table->text('alasan_tidak_sesuai')->nullable();
+            $table->timestamps();
+        });
+
+        Schema::create('b3_pendaftaran_items', function (Blueprint $table) {
+            $table->increments('id');
+            $table->unsignedInteger('id_pendaftaran');
+            $table->string('jenis_b3');
+            $table->decimal('jumlah', 10, 2)->default(0);
+            $table->string('satuan')->nullable();
+            $table->decimal('jumlah_petugas', 10, 2)->nullable();
+            $table->decimal('jumlah_verifikasi', 10, 2)->nullable();
+            $table->decimal('harga_satuan', 12, 2)->default(0);
+            $table->decimal('subtotal', 12, 2)->default(0);
+            $table->timestamps();
+        });
+    }
+}

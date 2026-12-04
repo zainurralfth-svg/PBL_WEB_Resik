@@ -37,6 +37,7 @@ Route::put('/notifications/{id}/read', [App\Http\Controllers\Api\NotificationCon
 Route::put('/notifications/mark-all-read', [App\Http\Controllers\Api\NotificationController::class, 'markAllAsRead']);
 
 // B3: periode yang dibuat admin di web (hanya baca, untuk layar Sampah B3 warga)
+Route::get('/b3/jenis', [B3WargaController::class, 'jenis']);
 Route::get('/b3/periode-aktif', [B3WargaController::class, 'periodeAktif']);
 Route::get('/b3/riwayat', [B3WargaController::class, 'riwayat']);
 Route::get('/b3/{id}', [B3WargaController::class, 'show'])->whereNumber('id');

@@ -38,7 +38,7 @@ class SubAdminDashboardController extends Controller
             $q->where('id_desa', $idDesa);
         })->count();
 
-        $totalJenisSampah = JenisSampah::count(); // Global, tidak difilter
+        $totalJenisSampah = JenisSampah::umum()->count(); // Global, tidak difilter
 
         $totalPenjemputan = Penjemputan::whereHas('petugas', function ($q) use ($idDesa) {
             $q->where('level', 'bank_sampah_' . $idDesa);

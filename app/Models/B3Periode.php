@@ -65,10 +65,16 @@ class B3Periode extends Model
         if ($today->lt($this->tgl_buka)) {
             return 'Dijadwalkan';
         }
-        if ($today->lte($this->tgl_tutup)) {
+        if ($today->lt($this->tgl_tutup)) {
             return 'Dibuka';
         }
 
         return 'Ditutup';
+    }
+
+    public function bisaDijemput(): bool
+    {
+        // 'Ditutup' = hari ini sudah lewat tgl_tutup dan periode belum selesai
+        return $this->status === 'Ditutup';
     }
 }

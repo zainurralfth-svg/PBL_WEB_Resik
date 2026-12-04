@@ -36,7 +36,7 @@ class SetorController extends Controller
             ->select(DB::raw('COUNT(DISTINCT id_masyarakat) + COUNT(DISTINCT id_pns) as total'))
             ->value('total') ?? 0;
 
-        $jenisSampah = JenisSampah::all();
+        $jenisSampah = JenisSampah::umum()->orderBy('jenis', 'asc');
 
         $tahunList = collect(range(date('Y') - 5, date('Y') + 5));
 
@@ -256,7 +256,7 @@ class SetorController extends Controller
         $validated = $request->validate([
             'id_masyarakat'   => 'nullable|exists:masyarakat,id_masyarakat',
             'id_pns'          => 'nullable|exists:pns,id_pns',
-            'id_jenis_sampah' => 'required|exists:jenis_sampah,id_jenis_sampah',
+            'id_jenis_sampah' => ['required', Rule::exists('jenis_sampah', 'id_jenis_sampah')->where('kategori', 'umum')],
             'berat' => 'required|numeric|min:0.1|max:1000',
         ], [
                 'berat.required' => 'Berat wajib diisi.',

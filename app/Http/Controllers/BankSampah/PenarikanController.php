@@ -30,10 +30,9 @@ class PenarikanController extends Controller
         // ✅ TAMBAHKAN 'pns.desa.kecamatan' agar bisa ambil nama desa/kecamatan PNS
         $query = Penarikan::with(['masyarakat.desa.kecamatan', 'pns.dinas', 'pns.desa.kecamatan']);
 
-        // ✅ FILTER OTOMATIS UNTUK SUB ADMIN DESA
-        /** @var \App\Models\Admin|null $admin */
-        $admin = Auth::guard('admin')->user();
-        if ($admin && $admin->isSubAdminDesa() && $admin->id_desa) {
+        // ✅ FILTER OTOMATIS UNTUK SUB ADMIN DESA (null = super admin, melihat semua)
+        $admin = $this->subAdminDesa();
+        if ($admin) {
             $query->where(function ($q) use ($admin) {
                 $q->whereHas('masyarakat.desa', function ($sub) use ($admin) {
                     $sub->where('id_desa', $admin->id_desa);
@@ -85,7 +84,7 @@ class PenarikanController extends Controller
         }
 
         // ✅ LANGKAH 3: Baru paginate setelah filter
-        $penarikans = $query->orderBy('tanggal_penarikan', 'desc')->paginate(15);
+        $penarikans = $query->orderBy('tanggal_penarikan', 'desc')->paginate(15)->withQueryString();
 
         // ✅ LANGKAH 4: ➕ Ambil tahun list (sebelum return)
         $tahunList = collect(range(date('Y') - 5, date('Y') + 5));
@@ -125,7 +124,11 @@ class PenarikanController extends Controller
         }
 
         // ✅ LANGKAH 5: ➕ Tambah 'tahunList' di compact
-        return view('admin.bank-sampah.penarikan.index', compact('penarikans', 'tahunList', 'kecamatans', 'desas', 'dinasList'));
+        // Info untuk tampilan: sub admin hanya melihat wilayahnya sendiri
+        $isSubAdmin = (bool) $admin;
+        $namaWilayah = $admin ? $admin->nama_wilayah : null;
+
+        return view('admin.bank-sampah.penarikan.index', compact('penarikans', 'tahunList', 'kecamatans', 'desas', 'dinasList', 'isSubAdmin', 'namaWilayah'));
     }
 
     /**
@@ -228,6 +231,9 @@ class PenarikanController extends Controller
             'pns.desa.kecamatan'
         ])->findOrFail($id);
 
+        // Sub admin hanya boleh melihat penarikan di desanya sendiri
+        $this->pastikanDalamWilayah($penarikan);
+
         $userName = $penarikan->masyarakat->nama ?? $penarikan->pns->nama ?? 'Unknown';
 
         return response()->json(
@@ -252,8 +258,25 @@ class PenarikanController extends Controller
         ]);
 
         $penarikan = Penarikan::findOrFail($id);
+
+        // Sub admin hanya boleh memproses penarikan di desanya sendiri
+        $this->pastikanDalamWilayah($penarikan);
+        abort_if(
+            $this->subAdminDesa() && ! $this->subAdminBolehUbahStatus(),
+            403,
+            'Sub admin tidak dapat mengubah status penarikan.'
+        );
+
         $statusBaru = $request->status;
         $statusLama = $penarikan->status;
+
+        // Penarikan yang sudah ditolak saldonya sudah dikembalikan; jangan diproses lagi (mencegah saldo dobel)
+        if ($statusLama === 'ditolak') {
+            return response()->json([
+                'success' => false,
+                'message' => 'Penarikan sudah ditolak dan tidak bisa diubah'
+            ], 422);
+        }
 
         if ($statusLama === 'berhasil') {
             return response()->json([
@@ -360,5 +383,45 @@ class PenarikanController extends Controller
         $filename = 'Data_Penarikan_' . date('Y-m-d_His') . '.xlsx';
 
         return Excel::download(new PenarikanExport($filter), $filename);
+    }
+
+    // ───────────────────────── helper wilayah sub admin ─────────────────────────
+
+    /**
+     * Sub admin desa yang sedang login. Null untuk super admin.
+     * Akun sub admin yang belum punya desa ditolak supaya tidak melihat data semua desa.
+     */
+    private function subAdminDesa()
+    {
+        /** @var \App\Models\Admin|null $admin */
+        $admin = Auth::guard('admin')->user();
+
+        if ($admin && $admin->isSubAdminDesa()) {
+            abort_unless($admin->id_desa, 403, 'Akun sub admin belum dikonfigurasi (desa kosong).');
+            return $admin;
+        }
+
+        return null;
+    }
+
+    /** Tolak (403) kalau penarikan ini bukan milik warga/PNS di desa sub admin. */
+    private function pastikanDalamWilayah(Penarikan $penarikan): void
+    {
+        $subAdmin = $this->subAdminDesa();
+        if (! $subAdmin) {
+            return;
+        }
+
+        $idDesaPemilik = $penarikan->id_masyarakat
+            ? optional($penarikan->masyarakat)->id_desa
+            : optional($penarikan->pns)->id_desa;
+
+        abort_unless($idDesaPemilik == $subAdmin->id_desa, 403, 'Penarikan ini bukan di wilayah Anda.');
+    }
+
+    /** Ubah ke false kalau sub admin hanya boleh MELIHAT (tidak boleh setujui/tolak). */
+    private function subAdminBolehUbahStatus(): bool
+    {
+        return true;
     }
 }

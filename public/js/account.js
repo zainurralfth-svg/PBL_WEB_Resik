@@ -1098,7 +1098,7 @@ function validasiPetugasLokal(form, isEdit) {
 
     const tel = nilai('no_telepon').trim();
     if (!tel) err.no_telepon = ['No. telepon wajib diisi.'];
-    else if (/^08[0-9]{10,11}$/.test(tel)) err.no_telepon = ['No. telepon harus 12 sampai 13 angka (hanya angka).'];
+        else if (!/^08[0-9]{10,11}$/.test(tel)) err.no_telepon = ['No. telepon harus diawali 08 dan terdiri dari 12 sampai 13 angka.'];
 
     if (!nilai('level')) err.level = ['Pilih wilayah kerja yang valid.'];
 

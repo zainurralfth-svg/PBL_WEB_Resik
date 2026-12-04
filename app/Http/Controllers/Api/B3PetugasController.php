@@ -18,16 +18,16 @@ use Illuminate\Validation\Rule;
  *
  * Pemetaan status DB -> aplikasi:
  *   terdaftar / dijadwalkan            -> 'pending'  (belum dijemput)
- *   menunggu_verifikasi / diverifikasi -> 'selesai'  (sudah dijemput)
+ *   menunggu_verifikasi / diverifikasi / selesai -> 'selesai'  (sudah dijemput)
  *
- * Petugas hanya menandai "dijemput" (-> menunggu_verifikasi).
- * Status 'diverifikasi' hanya boleh diset admin di web (B3VerifikasiController).
+ * Petugas menyelesaikan pendaftaran saat penjemputan tanpa verifikasi saldo.
  */
 class B3PetugasController extends Controller
 {
-    private const SUDAH_DIJEMPUT = [
+    private const SUDAH_DITANGANI = [
         B3Pendaftaran::MENUNGGU_VERIFIKASI,
         B3Pendaftaran::DIVERIFIKASI,
+        B3Pendaftaran::SELESAI,
         B3Pendaftaran::TIDAK_ADA_DI_TEMPAT,
     ];
 
@@ -81,7 +81,7 @@ class B3PetugasController extends Controller
         return 'tidak_ada';
     }
 
-    return in_array($statusDb, self::SUDAH_DIJEMPUT, true) ? 'selesai' : 'pending';
+    return in_array($statusDb, self::SUDAH_DITANGANI, true) ? 'selesai' : 'pending';
     }
 
     private function namaWilayah($tugas): string
@@ -110,21 +110,24 @@ class B3PetugasController extends Controller
             'id_desa'            => $t->id_desa,
             'nama_desa'          => $t->nama_desa,
             'est_berat'          => (float) $t->est_berat,
+            'est_liter'          => (float) $t->est_liter,
             'berat_dijemput'     => $t->berat_dijemput !== null ? (float) $t->berat_dijemput : null,
             'catatan_verifikasi' => $t->catatan_verifikasi,
-            // path relatif (mis. "b3/b3_1_2026....jpg"); di Flutter pakai ApiConfig.imageUrl()
+            'bisa_dijemput'      => (bool) $t->periode?->bisaDijemput(),
+            'mulai_jemput'       => $t->periode?->tgl_tutup?->copy()->addDay()->format('d-m-Y'),
             'foto_bukti'         => $t->foto_bukti,
             'tgl_dijemput'       => $t->tgl_dijemput?->toIso8601String(),
             'alasan_tidak_ada'   => $t->alasan_tidak_ada,
             'alasan_tidak_ada_label' => $t->alasan_tidak_ada,
-            'catatan_tidak_ada'   => $t->catatan_tidak_ada,
-            'tgl_tidak_ada'       => $t->tgl_tidak_ada?->toIso8601String(),
+            'catatan_tidak_ada'  => $t->catatan_tidak_ada,
+            'tgl_tidak_ada'      => $t->tgl_tidak_ada?->toIso8601String(),
             'items'              => $t->items
                 ->map(fn ($i) => [
                     'id'             => $i->id,
                     'jenis_b3'       => $i->jenis_b3,
-                    'jumlah'         => (int) $i->jumlah,
-                    'jumlah_petugas' => $i->jumlah_petugas !== null ? (int) $i->jumlah_petugas : null,
+                    'satuan'         => $i->satuan,
+                    'jumlah'         => (float) $i->jumlah,
+                    'jumlah_petugas' => $i->jumlah_petugas !== null ? (float) $i->jumlah_petugas : null,
                 ])
                 ->values(),
         ];
@@ -171,7 +174,7 @@ class B3PetugasController extends Controller
         return response()->json([
             'success' => true,
             'data'    => [
-                'dijemput'    => $tugas->whereIn('status', self::SUDAH_DIJEMPUT)->count(),
+                'dijemput'    => $tugas->whereIn('status', self::SUDAH_DITANGANI)->count(),
                 'tidak_ada' => $tugas->where('status', B3Pendaftaran::TIDAK_ADA_DI_TEMPAT)->count(),
                 'total_warga' => $tugas->count(),
                 'total_berat' => round((float) $tugas->sum('est_berat'), 1),
@@ -192,7 +195,7 @@ class B3PetugasController extends Controller
 
         $listDesa = $tugas->groupBy('id_desa')->map(function ($grup) {
             $total    = $grup->count();
-            $dijemput = $grup->whereIn('status', self::SUDAH_DIJEMPUT)->count();
+            $dijemput = $grup->whereIn('status', self::SUDAH_DITANGANI)->count();
             $tidakAda = $grup->where('status', B3Pendaftaran::TIDAK_ADA_DI_TEMPAT)->count();
 
             return [
@@ -212,9 +215,20 @@ class B3PetugasController extends Controller
                 'wilayah'     => $this->namaWilayah($tugas),
                 'total_warga' => $tugas->count(),
                 'total_berat' => round((float) $tugas->sum('est_berat'), 1),
-                'dijemput'    => $tugas->whereIn('status', self::SUDAH_DIJEMPUT)->count(),
-                // tanggal jemput paling awal di antara periode aktif petugas (format Y-m-d)
+                'dijemput'    => $tugas->whereIn('status', self::SUDAH_DITANGANI)->count(),
+                'bisa_dijemput' => $tugas->contains(fn ($t) => (bool) $t->periode?->bisaDijemput()),
+                'mulai_jemput'  => $tugas->map(fn ($t) => $t->periode?->tgl_tutup?->copy()->addDay())
+                    ->filter()
+                    ->min()
+                    ?->format('d-m-Y'),
                 'jadwal_jemput' => $tugas->map(fn ($t) => $t->periode?->tgl_jemput?->toDateString())->filter()->min(),
+                // true jika minimal satu periode di rute ini sudah ditutup
+                'bisa_dijemput' => $tugas->contains(fn ($t) => (bool) $t->periode?->bisaDijemput()),
+                // sehari setelah tanggal tutup paling awal
+                'mulai_jemput'  => $tugas->map(fn ($t) => $t->periode?->tgl_tutup?->copy()->addDay())
+                    ->filter()
+                    ->min()
+                    ?->format('d-m-Y'),
                 'list_desa'   => $listDesa,
             ],
         ], 200);
@@ -226,7 +240,7 @@ class B3PetugasController extends Controller
      *   id_petugas, status=selesai, berat_dijemput (atau est_berat, kompatibilitas), catatan_verifikasi,
      *   items = [{id, jumlah}, ...]  jumlah aktual per jenis (di multipart dikirim sebagai string JSON),
      *   foto  = file gambar bukti penjemputan (opsional di API; diwajibkan di aplikasi).
-     * Hasil: status -> menunggu_verifikasi (verifikasi akhir tetap oleh admin di web).
+     * Hasil: status -> selesai. B3 tidak melalui verifikasi saldo bank sampah.
      * Rute POST disediakan karena PHP tidak membaca multipart pada method PUT.
      */
     public function updateStatus(Request $request, $id)
@@ -253,11 +267,11 @@ class B3PetugasController extends Controller
 
         $validator = Validator::make($input, [
             'status'         => ['in:selesai'],
-            'berat'          => ['required', 'numeric', 'gt:0', 'max:99999'],
+            'berat'          => ['nullable', 'numeric', 'gte:0', 'max:99999'],
             'catatan'        => ['nullable', 'string', 'max:500'],
-            'items'          => ['nullable', 'array'],
+            'items'          => ['required', 'array', 'min:1'],
             'items.*.id'     => ['required', 'integer'],
-            'items.*.jumlah' => ['required', 'integer', 'min:0', 'max:99999'],
+            'items.*.jumlah' => ['required', 'numeric', 'min:0', 'max:99999'],
             'foto'           => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
         ], [
             'status.in'          => 'Status tidak valid.',
@@ -266,7 +280,9 @@ class B3PetugasController extends Controller
             'berat.gt'           => 'Berat aktual harus lebih dari 0.',
             'catatan.max'        => 'Catatan maksimal 500 karakter.',
             'items.array'        => 'Format jumlah per jenis tidak valid.',
+            'items.required'     => 'Jumlah aktual per jenis wajib diisi.',
             'items.*.jumlah.*'   => 'Jumlah per jenis harus bilangan bulat 0 atau lebih.',
+            'items.*.jumlah.*'   => 'Jumlah per jenis harus berupa angka 0 atau lebih.',
             'foto.image'         => 'File bukti harus berupa gambar.',
             'foto.mimes'         => 'Foto bukti harus berformat jpg, jpeg, png, atau webp.',
             'foto.max'           => 'Ukuran foto bukti maksimal 5 MB.',
@@ -287,8 +303,17 @@ class B3PetugasController extends Controller
                 return ['kode' => 404, 'pesan' => 'Data penjemputan tidak ditemukan.'];
             }
 
-            if ($p->status === B3Pendaftaran::DIVERIFIKASI) {
-                return ['kode' => 409, 'pesan' => 'Data sudah diverifikasi admin dan tidak bisa diubah lagi.'];
+            if (! $p->periode->bisaDijemput()) {
+                $mulai = $p->periode->tgl_tutup->copy()->addDay()->format('d-m-Y');
+
+                return [
+                    'kode'  => 409,
+                    'pesan' => "Periode pendaftaran belum ditutup. Penjemputan bisa dilakukan mulai {$mulai}.",
+                ];
+            }
+
+            if (in_array($p->status, [B3Pendaftaran::DIVERIFIKASI, B3Pendaftaran::SELESAI], true)) {
+                return ['kode' => 409, 'pesan' => 'Data penjemputan sudah selesai dan tidak bisa diubah lagi.'];
             }
 
             // Jumlah aktual per jenis -> b3_pendaftaran_items.jumlah_petugas
@@ -298,12 +323,23 @@ class B3PetugasController extends Controller
                 if ($p->items()->whereIn('id', $idItem)->count() !== $idItem->count()) {
                     return ['kode' => 422, 'pesan' => 'Ada jenis barang yang bukan milik pendaftaran ini.'];
                 }
+                if ($baris->sum(fn ($r) => (float) $r['jumlah']) <= 0) {
+                    return ['kode' => 422, 'pesan' => 'Isi jumlah aktual minimal satu jenis.'];
+                }
                 foreach ($baris as $row) {
                     $p->items()->where('id', (int) $row['id'])->update([
-                        'jumlah_petugas' => (int) $row['jumlah'],
+                        'jumlah_petugas' => round((float) $row['jumlah'], 2),
                         'updated_at'     => now(),
                     ]);
                 }
+            }
+
+            // Berat dijemput = jumlah item bersatuan Kg (kecuali app lama masih mengirim berat sendiri)
+            $beratTotal = $input['berat'];
+            if ($beratTotal === null || $beratTotal === '') {
+                $beratTotal = $p->items()->get()
+                    ->where('ukur', 'kg')
+                    ->sum(fn ($i) => (float) $i->jumlah_petugas);
             }
 
             // Foto bukti -> public/uploads/b3 (sama seperti folder uploads lain; URL lewat ApiConfig.imageUrl)
@@ -319,9 +355,9 @@ class B3PetugasController extends Controller
 
             // forceFill: tidak bergantung pada $fillable model
             $p->forceFill([
-                'status'             => B3Pendaftaran::MENUNGGU_VERIFIKASI,
+                'status'             => B3Pendaftaran::SELESAI,
                 'id_petugas'         => $idPetugas,
-                'berat_dijemput'     => $input['berat'],
+                'berat_dijemput'     => $beratTotal,
                 'tgl_dijemput'       => now(),
                 'catatan_verifikasi' => $input['catatan'],
                 'foto_bukti'         => $fotoPath,
@@ -336,6 +372,15 @@ class B3PetugasController extends Controller
         if ($hasil['kode'] !== 200) {
             return response()->json(['success' => false, 'message' => $hasil['pesan']], $hasil['kode']);
         }
+        
+        $pend = $hasil['data'];
+        app(\App\Services\NotificationService::class)->sendB3(
+            $pend->masyarakat ?? $pend->pns,
+            '📦 Limbah B3 Sudah Dijemput',
+            'Limbah B3 Anda sudah dijemput petugas. Pendaftaran B3 telah selesai.',
+            'b3_dijemput',
+            $pend->id
+        );
 
         return response()->json([
             'success' => true,
@@ -424,6 +469,15 @@ public function tidakAda(Request $request, $id)
         return response()->json(['success' => false, 'message' => $hasil['pesan']], $hasil['kode']);
     }
 
+    $pend = $hasil['data'];
+    app(\App\Services\NotificationService::class)->sendB3(
+        $pend->masyarakat ?? $pend->pns,
+        '⚠️ Petugas Tidak Menemukan Anda',
+        'Petugas tidak menemukan Anda di lokasi (' . $pend->alasan_tidak_ada . '). Hubungi admin desa untuk penjadwalan ulang.',
+        'b3_tidak_ada',
+        $pend->id
+    );
+
     return response()->json([
         'success' => true,
         'message' => 'Berhasil ditandai tidak ada di tempat',
@@ -439,7 +493,7 @@ public function tidakAda(Request $request, $id)
 
         $data = B3Pendaftaran::query()
             ->where('id_petugas', $idPetugas)
-            ->whereIn('status', self::SUDAH_DIJEMPUT)
+            ->whereIn('status', self::SUDAH_DITANGANI)
             ->with(['items', 'masyarakat', 'pns', 'desa'])
             ->orderByDesc('tgl_dijemput')
             ->orderByDesc('id')
@@ -468,13 +522,13 @@ public function tidakAda(Request $request, $id)
         }
 
         $tugas   = $this->tugasQuery($idPetugas)->with('items')->get();
-        $selesai = $tugas->whereIn('status', self::SUDAH_DIJEMPUT);
+        $selesai = $tugas->whereIn('status', self::SUDAH_DITANGANI);
 
         $perJenis = $selesai
             ->flatMap(fn ($t) => $t->items->map(fn ($i) => [
                 'jenis'  => $i->jenis_b3,
                 'id'     => $t->id,
-                'jumlah' => (int) ($i->jumlah_petugas ?? $i->jumlah),
+                'jumlah' => (float) ($i->jumlah_petugas ?? $i->jumlah),
             ]))
             ->groupBy('jenis')
             ->map(fn ($g, $jenis) => [

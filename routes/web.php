@@ -20,15 +20,15 @@ use App\Http\Controllers\Admin\JenisSampahController;
 use App\Http\Controllers\Admin\NotificationController;
 use App\Http\Controllers\Admin\SubAdminController;
 use App\Http\Controllers\Admin\SubAdminDashboardController;
+use App\Http\Controllers\B3\B3JenisController;
 
 // ✅ BankSampah Controllers
 use App\Http\Controllers\BankSampah\PenarikanController;
 use App\Http\Controllers\BankSampah\PenjemputanController;
-use App\Http\Controllers\BankSampah\B3Controller;
-use App\Http\Controllers\BankSampah\B3PendaftaranController;
-use App\Http\Controllers\BankSampah\B3VerifikasiController;
-use App\Http\Controllers\BankSampah\B3RekapController;
 use App\Http\Controllers\BankSampah\SetorController;
+
+use App\Http\Controllers\B3\B3PeriodeController;
+use App\Http\Controllers\B3\B3PendaftaranController;
 
 /*
 |--------------------------------------------------------------------------
@@ -194,33 +194,6 @@ Route::prefix('admin')->name('admin.')->group(function () {
                 Route::get('/list/{adminId}', [PenjemputanController::class, 'indexByAdmin'])->name('list');
             });
 
-            // ── B3: Penjemputan Berperiode ──
-            Route::prefix('b3')->name('b3.')->group(function () {
-                // Tab Pendaftaran
-                Route::get('/pendaftaran', [B3PendaftaranController::class, 'index'])->name('pendaftaran.index');
-                Route::post('/pendaftaran/{id}/tugaskan', [B3PendaftaranController::class, 'tugaskan'])
-                    ->whereNumber('id')
-                    ->name('pendaftaran.tugaskan');
-
-                // Tab Periode
-                Route::get('/periode', [B3Controller::class, 'index'])->name('periode.index');
-                Route::post('/periode', [B3Controller::class, 'store'])->name('periode.store');
-                Route::post('/periode/{id}/tugaskan', [B3Controller::class, 'tugaskan'])
-                    ->whereNumber('id')
-                    ->name('periode.tugaskan');
-
-                // Tab Verifikasi
-                Route::get('/verifikasi', [B3VerifikasiController::class, 'index'])->name('verifikasi.index');
-                Route::post('/verifikasi/{id}', [B3VerifikasiController::class, 'simpan'])
-                    ->whereNumber('id')
-                    ->name('verifikasi.simpan');
-                Route::post('/verifikasi/{id}/tidak-sesuai', [B3VerifikasiController::class, 'tidakSesuai'])
-                    ->whereNumber('id')
-                    ->name('verifikasi.tidak-sesuai');
-                Route::view('/rekap', 'admin.bank-sampah.B3.Index', ['tab' => 'rekap'])->name('rekap.index');
-                Route::get('/rekap/export', [B3RekapController::class, 'export'])->name('rekap.export');
-            });
-
             // ── Setor Sampah ──
             Route::prefix('setor')->name('setor.')->group(function () {
                 Route::get('/', [SetorController::class, 'index'])->name('index');
@@ -233,6 +206,40 @@ Route::prefix('admin')->name('admin.')->group(function () {
             // ── Shortcut Sidebar (opsional) ──
             Route::get('/tarik', [PenarikanController::class, 'index'])->name('shortcut.tarik');
         }); // ← ✅ TUTUP group bank-sampah (SEMUA route bank sampah harus di dalam sini!)
+
+            // ── B3: modul sendiri (sejajar Bank Sampah) ──
+        Route::prefix('b3')->name('b3.')->group(function () {
+            // Halaman Data Penjemputan B3 (halaman sendiri, terpisah dari Periode)
+            Route::get('/penjemputan', [B3PendaftaranController::class, 'index'])->name('penjemputan.index');
+
+            // Halaman Pendaftaran B3 (tab Pendaftaran, halaman sendiri - TIDAK lagi dialihkan ke Penjemputan)
+            Route::get('/pendaftaran', [B3PendaftaranController::class, 'pendaftaran'])->name('pendaftaran.index');
+
+            Route::get('/pendaftaran/export', [B3PendaftaranController::class, 'export'])->name('pendaftaran.export');
+            Route::post('/pendaftaran/{id}/tugaskan', [B3PendaftaranController::class, 'tugaskan'])
+                ->whereNumber('id')
+                ->name('pendaftaran.tugaskan');
+
+            // Halaman Periode B3
+            Route::get('/periode', [B3PeriodeController::class, 'index'])->name('periode.index');
+            Route::post('/periode', [B3PeriodeController::class, 'store'])->name('periode.store');
+            Route::post('/periode/{id}/tugaskan', [B3PeriodeController::class, 'tugaskan'])
+                ->whereNumber('id')
+                ->name('periode.tugaskan');
+            Route::put('/periode/{id}', [B3PeriodeController::class, 'update'])
+                ->whereNumber('id')
+                ->name('periode.update');
+
+            // Jenis B3 (khusus super admin)
+            Route::prefix('jenis')->name('jenis.')->middleware('role:super_admin')->group(function () {
+                Route::get('/', [B3JenisController::class, 'index'])->name('index');
+                Route::get('/create', [B3JenisController::class, 'create'])->name('create');
+                Route::post('/', [B3JenisController::class, 'store'])->name('store');
+                Route::get('/{id}/edit', [B3JenisController::class, 'edit'])->whereNumber('id')->name('edit');
+                Route::put('/{id}', [B3JenisController::class, 'update'])->whereNumber('id')->name('update');
+                Route::delete('/{id}', [B3JenisController::class, 'destroy'])->whereNumber('id')->name('destroy');
+            });
+        });
 
         Route::get('/notifications/counts', [NotificationController::class, 'getCounts']);
         Route::get('/notifications/recent/penarikan', [NotificationController::class, 'recentPenarikan']);

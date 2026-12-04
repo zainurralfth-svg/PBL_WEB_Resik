@@ -13,6 +13,7 @@ class B3Pendaftaran extends Model
     public const DIJADWALKAN = 'dijadwalkan';
     public const MENUNGGU_VERIFIKASI = 'menunggu_verifikasi';
     public const DIVERIFIKASI = 'diverifikasi';
+    public const SELESAI = 'selesai';
     public const TIDAK_ADA_DI_TEMPAT = 'tidak_ada_di_tempat';
     public const TIDAK_SESUAI = 'tidak_sesuai';
 
@@ -21,6 +22,7 @@ class B3Pendaftaran extends Model
         self::DIJADWALKAN => 'Dijadwalkan',
         self::MENUNGGU_VERIFIKASI => 'Menunggu verifikasi',
         self::DIVERIFIKASI => 'Diverifikasi',
+        self::SELESAI => 'Selesai',
         self::TIDAK_ADA_DI_TEMPAT => 'Tidak ada di tempat',
         self::TIDAK_SESUAI => 'Tidak sesuai',
     ];
@@ -53,11 +55,15 @@ class B3Pendaftaran extends Model
         'foto_bukti',
         'alasan_tidak_ada',
         'catatan_tidak_ada',
-        'tgl_tidakada',
+        'tgl_tidak_ada',
+        'satuan',
+        'est_berat',
+        'est_liter',
     ];
 
     protected $casts = [
         'est_berat' => 'decimal:2',
+        'est_liter' => 'decimal:2',
         'berat_dijemput' => 'decimal:2',
         'berat_verifikasi' => 'decimal:2',
         'total_imbalan' => 'decimal:2',
@@ -145,7 +151,7 @@ class B3Pendaftaran extends Model
     public function getItemsTextAttribute(): string
     {
         return $this->items
-            ->map(fn ($item) => "{$item->jenis_b3} x{$item->jumlah}")
+            ->map(fn ($item) => $item->jenis_b3 . ($item->jumlah_label ? ' ' . $item->jumlah_label : ''))
             ->implode(', ');
     }
 
@@ -158,7 +164,7 @@ class B3Pendaftaran extends Model
 
         $list = $this->items->map(function ($item) {
             $jml = $item->jumlah_petugas ?? $item->jumlah_verifikasi ?? $item->jumlah;
-            return "{$item->jenis_b3} x{$jml}";
+            return $item->jenis_b3 . ' ' . B3Pendaftaran::fmtAngka($jml) . ($item->satuan ? ' ' . $item->satuan : '');
         })->filter();
 
         return $list->isNotEmpty() ? $list->implode(', ') : '-';
@@ -167,9 +173,15 @@ class B3Pendaftaran extends Model
     /** "1,2 kg", "2 kg" */
     public function getEstBeratLabelAttribute(): string
     {
-        $angka = rtrim(rtrim(number_format((float) $this->est_berat, 1, ',', ''), '0'), ',');
+        $bagian = [];
+        if ((float) $this->est_berat > 0) {
+            $bagian[] = self::fmtAngka($this->est_berat) . ' kg';
+        }
+        if ((float) $this->est_liter > 0) {
+            $bagian[] = self::fmtAngka($this->est_liter) . ' liter';
+        }
 
-        return $angka . ' kg';
+        return $bagian ? implode(' + ', $bagian) : '-';
     }
 
     public function getStatusLabelAttribute(): string
@@ -177,7 +189,13 @@ class B3Pendaftaran extends Model
         return self::STATUS_LABEL[$this->status] ?? $this->status;
     }
 
-    /** Format total rupiah insentif / imbalan: misal 'Rp 9.000' */
+    public static function fmtAngka($v, int $desimal = 2): string
+    {
+        $s = number_format((float) $v, $desimal, ',', '');
+
+        return rtrim(rtrim($s, '0'), ',');
+    }
+
     public function getTotalImbalanLabelAttribute(): string
     {
         return 'Rp ' . number_format((float) $this->total_imbalan, 0, ',', '.');
