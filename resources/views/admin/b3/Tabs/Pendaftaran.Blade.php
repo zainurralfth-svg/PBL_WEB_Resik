@@ -35,6 +35,7 @@
                 <th>Nama</th>
                 <th>Desa</th>
                 <th>B3 Didaftarkan</th>
+                <th>Est. berat</th>
                 <th>Status</th>
                 <th>Petugas DLH</th>
             </tr>
@@ -44,8 +45,9 @@
                 <tr>
                     <td>{{ $row->nama_pendaftar }}</td>
                     <td>{{ $row->desa->nama_desa ?? '-' }}</td>
-                    <td>{{ $row->items_text ?: '-' }}</td>
+                    <td>{{ $row->items->pluck('jenis_b3')->implode(', ') ?: '-' }}</td>
                     <td><span class="b3-pill b3-pill--{{ $row->status }}">{{ $row->status_label }}</span></td>
+                    <td>{{ $row->est_berat_label }}</td>
                     <td>{{ $row->petugas?->nama_lengkap ?? $row->periode?->petugas?->nama_lengkap ?? 'Belum ditugaskan' }}</td>
                 </tr>
             @empty

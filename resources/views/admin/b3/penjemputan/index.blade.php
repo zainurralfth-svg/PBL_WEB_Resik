@@ -94,6 +94,7 @@
                         <th>Desa</th>
                         <th>B3 Didaftarkan</th>
                         <th>Est. berat</th>
+                        <th>Jumlah Aktual</th>
                         <th>Status</th>
                         <th>Petugas DLH</th>
                     </tr>
@@ -116,6 +117,7 @@
                             <td>{{ $row->desa->nama_desa ?? '-' }}</td>
                             <td>{{ $row->items_text ?: '-' }}</td>
                             <td>{{ $row->est_berat_label }}</td>
+                            <td>{{ $row->items_dibawa_petugas_text }}</td>
                             <td><span class="b3-pill b3-pill--{{ $row->status }}">{{ $row->status_label }}</span></td>
                             <td>
                                 @if ($row->status === 'terdaftar')

@@ -64,11 +64,13 @@ class B3PendaftaranController extends Controller
 
         $query = B3Pendaftaran::with(['masyarakat', 'pns', 'desa', 'petugas', 'periode.petugas', 'items'])
             ->untukDesa($desaTerkunci);
+            
+        $belumDijemput = [B3Pendaftaran::TERDAFTAR, B3Pendaftaran::DIJADWALKAN];
 
         if ($hanyaBaru) {
-            $query->where('status', B3Pendaftaran::TERDAFTAR);
+            $query->whereIn('status', $belumDijemput);
         } else {
-            $query->where('status', '!=', B3Pendaftaran::TERDAFTAR);
+            $query->whereNotIn('status', $belumDijemput);
         }
 
         $idPeriode = (int) ($request->query('periode_id') ?: $request->query('periode'));
