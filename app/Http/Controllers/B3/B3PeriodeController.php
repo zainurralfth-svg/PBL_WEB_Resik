@@ -14,6 +14,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
+use App\Services\NotificationService;
 
 /**
  * Tab "Periode" pada halaman B3: Penjemputan Berperiode.
@@ -45,9 +46,14 @@ class B3PeriodeController extends Controller
         }
 
         $periodes = $query->orderByDesc('tgl_buka')->get();
+        $filter = $request->query('tampil') === 'selesai' ? 'selesai' : 'berjalan';
+        $periodes = $periodes->filter(
+            fn ($p) => $filter === 'selesai'
+                ? $p->status === 'Selesai'
+                : $p->status !== 'Selesai'
+        )->values();
         $terdaftar = $this->hitungTerdaftar($periodes->pluck('id_periode')->all());
 
-        // Data untuk form Buat Periode hanya diperlukan oleh yang boleh mengelola
         $kecamatans = collect();
         $petugasDlh = collect();
         if ($bisaKelola) {
@@ -65,7 +71,7 @@ class B3PeriodeController extends Controller
             'kecamatans',
             'petugasDlh',
             'bisaKelola'
-        ) + ['tab' => 'periode']);
+            ) + ['tab' => 'periode', 'filter' => $filter]);
     }
 
     /**
@@ -78,7 +84,7 @@ class B3PeriodeController extends Controller
         $data = $request->validate([
             'id_desa'    => ['required', 'array', 'min:1'],
             'id_desa.*'  => ['integer', 'exists:desa,id_desa'],
-            'tgl_buka'   => ['required', 'date'],
+            'tgl_buka'   => ['required', 'date', 'after_or_equal:today'],
             'tgl_tutup'  => ['required', 'date', 'after_or_equal:tgl_buka'],
             'tgl_jemput' => ['required', 'date', 'after_or_equal:tgl_tutup'],
             'berat_min'  => ['required', 'numeric', 'min:0'],
@@ -90,6 +96,7 @@ class B3PeriodeController extends Controller
             ],
         ], [
             'id_desa.required'          => 'Pilih minimal satu desa.',
+            'tgl_buka.after_or_equal'   => 'Tanggal buka tidak boleh sebelum hari ini.',
             'tgl_tutup.after_or_equal'  => 'Tanggal tutup tidak boleh sebelum tanggal buka.',
             'tgl_jemput.after_or_equal' => 'Tanggal penjemputan tidak boleh sebelum tanggal tutup.',
             'berat_max.gte'             => 'Berat maksimal tidak boleh lebih kecil dari berat minimal.',
@@ -252,7 +259,37 @@ class B3PeriodeController extends Controller
             return back()->with('error', 'Periode ini sudah punya petugas.');
         }
 
-        // TODO: kirim notifikasi ke petugas yang ditugaskan.
+                $notif = app(NotificationService::class);
+        $periode = B3Periode::find($id);
+        $tgl = $periode && $periode->tgl_jemput
+            ? $periode->tgl_jemput->locale('id')->translatedFormat('j F Y')
+            : 'jadwal yang ditentukan';
+
+        // 1) Petugas yang ditugaskan
+        $jumlah = B3Pendaftaran::where('id_periode', $id)
+            ->where('status', B3Pendaftaran::DIJADWALKAN)->count();
+
+        $notif->sendB3(
+            Petugas::find($data['id_petugas']),
+            '🚛 Tugas Penjemputan B3 Baru',
+            'Anda ditugaskan menjemput limbah B3 pada ' . $tgl . ' (' . $jumlah . ' pendaftaran). Buka menu B3 untuk melihat rute.',
+            'b3_ditugaskan'
+        );
+
+        // 2) Setiap warga yang sudah mendaftar di periode ini
+        B3Pendaftaran::with(['masyarakat', 'pns'])
+            ->where('id_periode', $id)
+            ->where('status', B3Pendaftaran::DIJADWALKAN)
+            ->get()
+            ->each(function ($p) use ($notif, $tgl) {
+                $notif->sendB3(
+                    $p->masyarakat ?? $p->pns,
+                    '📅 Penjemputan B3 Dijadwalkan',
+                    'Limbah B3 Anda dijadwalkan dijemput pada ' . $tgl . '. Mohon siapkan limbah di lokasi.',
+                    'b3_dijadwalkan',
+                    $p->id
+                );
+            });
 
         return back()->with('success', 'Petugas berhasil ditugaskan.');
     }

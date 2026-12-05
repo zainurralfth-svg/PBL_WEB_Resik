@@ -186,9 +186,7 @@ class B3Pendaftaran extends Model
     public function getBeratAktualLabelAttribute(): string
     {
         $kg = (float) $this->berat_dijemput;
-        $liter = (float) $this->items
-            ->where('ukur', 'liter')
-            ->sum(fn ($i) => (float) $i->jumlah_petugas);
+        $liter = (float) $this->liter_dijemput;
 
         $bagian = [];
         if ($kg > 0) {

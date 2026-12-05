@@ -280,6 +280,18 @@ class B3WargaController extends Controller
 
         $pendaftaran->load(['periode', 'items', 'petugas', 'masyarakat', 'pns']);
 
+                $dijadwalkan = $pendaftaran->status === B3Pendaftaran::DIJADWALKAN;
+
+        app(\App\Services\NotificationService::class)->sendB3(
+            $pemilik,
+            $dijadwalkan ? '📅 Penjemputan B3 Dijadwalkan' : '📝 Pendaftaran B3 Diterima',
+            $dijadwalkan
+                ? 'Pendaftaran limbah B3 Anda berhasil dan sudah dijadwalkan untuk dijemput petugas.'
+                : 'Pendaftaran limbah B3 Anda berhasil dikirim. Kami akan memberi tahu saat jadwal penjemputan ditentukan.',
+            $dijadwalkan ? 'b3_dijadwalkan' : 'b3_terdaftar',
+            $pendaftaran->id
+        );
+
         return response()->json([
             'success' => true,
             'status'  => 'success',

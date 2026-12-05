@@ -25,12 +25,6 @@
     <div class="b3-card">
         <h1 class="b3-title">Data Penjemputan B3</h1>
 
-        @if (session('success'))
-            <div class="b3-alert b3-alert--ok" role="status">{{ session('success') }}</div>
-        @endif
-        @if (session('error'))
-            <div class="b3-alert b3-alert--err" role="alert">{{ session('error') }}</div>
-        @endif
         @if ($errors->any())
             <div class="b3-alert b3-alert--err" role="alert">{{ $errors->first() }}</div>
         @endif
@@ -75,7 +69,7 @@
                 <thead>
                     <tr>
                         <th>Nama</th>
-                        <th>Gambar</th>
+                        <th>Foto Bukti</th>
                         <th>Desa</th>
                         <th>B3 Didaftarkan</th>
                         <th>Est. berat</th>
@@ -124,3 +118,7 @@
         @endif
     </div>
 @endsection
+
+@push('scripts')
+    @include('admin.b3.partials.success-modal')
+@endpush

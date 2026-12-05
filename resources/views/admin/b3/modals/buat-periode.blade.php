@@ -87,7 +87,8 @@
         <div class="bp-grid">
             <div class="bp-field">
                 <label for="bp-buka">Buka Daftar</label>
-                <input type="date" id="bp-buka" name="tgl_buka" value="{{ old('tgl_buka') }}" required>
+                <input type="date" id="bp-buka" name="tgl_buka" value="{{ old('tgl_buka') }}"
+                    min="{{ today()->toDateString() }}" required>
             </div>
             <div class="bp-field">
                 <label for="bp-tutup">Tutup Daftar</label>
@@ -118,17 +119,6 @@
             </div>
         </div>
 
-        {{-- Ada di desain, tetapi aturan pengulangannya belum ditentukan tim.
-             Sementara hanya "Tidak" yang bisa dipilih dan nilainya tidak disimpan. --}}
-        <div class="bp-field">
-            <label for="bp-ulangi">Ulangi Periode</label>
-            <select id="bp-ulangi" name="ulangi">
-                <option value="tidak" selected>Tidak</option>
-                <option value="mingguan" disabled>Setiap minggu (belum tersedia)</option>
-                <option value="bulanan" disabled>Setiap bulan (belum tersedia)</option>
-            </select>
-        </div>
-
         <div class="b3-dialog__aksi">
             <button type="button" class="b3-btn b3-btn--abu" id="bp-batal">Batal</button>
             <button type="submit" class="b3-btn b3-btn--primer">Simpan Periode</button>
@@ -144,6 +134,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
     var form = document.getElementById('bp-form');
     var kec = document.getElementById('bp-kec');
+    var buka = document.getElementById('bp-buka');
     var pesan = document.getElementById('bp-pesan');
     var multi = document.getElementById('bp-desa-multi');
     var ringkas = document.getElementById('bp-desa-ringkas');
@@ -215,12 +206,21 @@ document.addEventListener('DOMContentLoaded', function () {
     document.getElementById('bp-batal').addEventListener('click', function () { dialog.close(); });
 
     form.addEventListener('submit', function (e) {
+        if (buka.value && buka.value < buka.min) {
+            e.preventDefault();
+            buka.setCustomValidity('Tanggal buka tidak boleh sebelum hari ini.');
+            buka.reportValidity();
+            return;
+        }
+        buka.setCustomValidity('');
+
         if (terpilih().length === 0) {
             e.preventDefault();
             pesan.hidden = false;
             multi.open = true;
         }
     });
+    buka.addEventListener('input', function () { buka.setCustomValidity(''); });
 
     // Setelah validasi gagal di server, buka lagi dialog dengan isian sebelumnya
     if (dialog.dataset.reopen === '1') dialog.showModal();

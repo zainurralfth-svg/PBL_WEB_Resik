@@ -41,8 +41,8 @@
             <div class="form-group full-width">
                 <label>Satuan <span class="required">*</span></label>
                 <select name="satuan" required>
-                    <option value="">Pilih Satuan</option>
-                    @foreach (['Kg' => 'Kg (warga isi perkiraan berat)', 'Lt' => 'Lt (warga isi perkiraan volume)', 'Pcs' => 'Pcs (tanpa perkiraan)', 'Pack' => 'Pack (tanpa perkiraan)', 'Lusin' => 'Lusin (tanpa perkiraan)'] as $val => $label)
+                    <option value="" disabled @selected(! in_array(old('satuan'), ['Kg', 'Lt'], true))>Pilih Satuan</option>
+                    @foreach (['Kg' => 'Kg (warga isi perkiraan berat)', 'Lt' => 'Lt (warga isi perkiraan volume)'] as $val => $label)
                         <option value="{{ $val }}" {{ old('satuan') == $val ? 'selected' : '' }}>{{ $label }}</option>
                     @endforeach
                 </select>

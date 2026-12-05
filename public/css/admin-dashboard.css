@@ -594,6 +594,7 @@ th {
 .card-penarikan .stat-icon { background: #dcfce7; color: #22c55e; }
 .card-setor .stat-icon { background: #ede9fe; color: #7c3aed; }
 .card-artikel .stat-icon { background: #f1f5f9; color: #475569; }
+.card-b3 .stat-icon { background: #ccfbf1; color: #0f766e; }
 .stat-icon .icon { width: 28px; height: 28px; }
 .stat-content { flex: 1; min-width: 0; }
 .stat-label {

@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Http\Controllers\B3\B3PeriodeController;
 use App\Services\NotificationService;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Schema;
@@ -77,6 +78,80 @@ class B3PickupCompletionTest extends TestCase
             ->assertJsonPath('data.rincian_saldo', null);
     }
 
+    public function test_marking_b3_not_at_location_stores_evidence_photo(): void
+    {
+        $desaId = DB::table('desa')->insertGetId(['nama_desa' => 'Desa Uji'], 'id_desa');
+        $masyarakatId = DB::table('masyarakat')->insertGetId([
+            'nama' => 'Warga Uji',
+            'no_telepon' => '08123456789',
+            'alamat' => 'Alamat Uji',
+        ], 'id_masyarakat');
+        $periodeId = DB::table('b3_periode')->insertGetId([
+            'tgl_buka' => now()->subDays(5)->toDateString(),
+            'tgl_tutup' => now()->subDays(2)->toDateString(),
+            'tgl_jemput' => now()->toDateString(),
+            'selesai_at' => null,
+        ], 'id_periode');
+        $pendaftaranId = DB::table('b3_pendaftarans')->insertGetId([
+            'id_periode' => $periodeId,
+            'id_masyarakat' => $masyarakatId,
+            'id_desa' => $desaId,
+            'id_petugas' => 7,
+            'status' => 'dijadwalkan',
+        ]);
+
+        $notifications = Mockery::mock(NotificationService::class);
+        $notifications->shouldReceive('sendB3')->once();
+        $this->app->instance(NotificationService::class, $notifications);
+
+        $response = $this->post(
+            "/api/petugas/b3-tasks/{$pendaftaranId}/tidak-ada",
+            [
+                'id_petugas' => 7,
+                'alasan' => 'rumah_kosong',
+                'foto' => UploadedFile::fake()->createWithContent(
+                    'bukti.png',
+                    base64_decode(
+                        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/l9sAAAAASUVORK5CYII=',
+                    ),
+                ),
+            ],
+        )->assertOk()
+            ->assertJsonPath('data.status_db', 'tidak_ada_di_tempat');
+
+        $fotoPath = $response->json('data.foto_bukti');
+        $this->assertIsString($fotoPath);
+        $this->assertStringStartsWith('b3/b3_' . $pendaftaranId . '_tidakada_', $fotoPath);
+        $this->assertFileExists(public_path('uploads/' . $fotoPath));
+        $this->assertDatabaseHas('b3_pendaftarans', [
+            'id' => $pendaftaranId,
+            'status' => 'tidak_ada_di_tempat',
+            'foto_bukti' => $fotoPath,
+        ]);
+
+        @unlink(public_path('uploads/' . $fotoPath));
+    }
+
+    public function test_period_creation_rejects_a_past_opening_date(): void
+    {
+        $desaId = DB::table('desa')->insertGetId(['nama_desa' => 'Desa Uji'], 'id_desa');
+
+        $this->withoutMiddleware()
+            ->post('/admin/b3/periode', [
+                '_form' => 'buat-periode',
+                'id_desa' => [$desaId],
+                'tgl_buka' => now()->subDay()->toDateString(),
+                'tgl_tutup' => now()->addDay()->toDateString(),
+                'tgl_jemput' => now()->addDays(2)->toDateString(),
+                'berat_min' => 1,
+                'berat_max' => 10,
+            ])
+            ->assertRedirect()
+            ->assertSessionHasErrors(['tgl_buka']);
+
+        $this->assertDatabaseCount('b3_periode', 0);
+    }
+
     public function test_legacy_pickup_statuses_are_normalized_without_losing_rejection_status(): void
     {
         $menungguId = DB::table('b3_pendaftarans')->insertGetId([
@@ -143,6 +218,25 @@ class B3PickupCompletionTest extends TestCase
         }
     }
 
+    public function test_petugas_can_finish_a_closed_route_without_registrations(): void
+    {
+        $periodeId = DB::table('b3_periode')->insertGetId([
+            'tgl_buka' => now()->subDays(5)->toDateString(),
+            'tgl_tutup' => now()->subDay()->toDateString(),
+            'tgl_jemput' => now()->toDateString(),
+            'id_petugas' => 7,
+            'selesai_at' => null,
+        ], 'id_periode');
+
+        $this->postJson('/api/petugas/b3-rute/selesai', ['id_petugas' => 7])
+            ->assertOk()
+            ->assertJsonPath('success', true);
+
+        $this->assertNotNull(
+            DB::table('b3_periode')->where('id_periode', $periodeId)->value('selesai_at')
+        );
+    }
+
     private function createSchema(): void
     {
         Schema::create('desa', function (Blueprint $table) {
@@ -192,6 +286,7 @@ class B3PickupCompletionTest extends TestCase
             $table->decimal('est_berat', 8, 2)->default(0);
             $table->decimal('est_liter', 8, 2)->default(0);
             $table->decimal('berat_dijemput', 8, 2)->nullable();
+            $table->decimal('liter_dijemput', 8, 2)->nullable();
             $table->decimal('berat_verifikasi', 8, 2)->nullable();
             $table->decimal('total_imbalan', 12, 2)->default(0);
             $table->text('catatan_verifikasi')->nullable();
