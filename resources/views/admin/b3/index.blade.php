@@ -47,19 +47,7 @@
     </div>
 
     <div class="b3-card">
-        <h1 class="b3-title">B3: Penjemputan Berperiode</h1>
-
-        <nav class="b3-tabs" aria-label="Menu B3">
-            @foreach ($daftarTab as $kunci => [$label, $rute])
-                <a href="{{ $href($rute) }}" class="b3-tab {{ $tab === $kunci ? 'b3-tab--aktif' : '' }}"
-                    @if ($tab === $kunci) aria-current="page" @endif>
-                    {{ $label }}
-                    @if ($kunci === 'pendaftaran' && $jumlahBaru > 0)
-                        <span class="b3-badge" aria-label="{{ $jumlahBaru }} pendaftaran baru">{{ $jumlahBaru }}</span>
-                    @endif
-                </a>
-            @endforeach
-        </nav>
+        <h1 class="b3-title">{{ $tab === 'periode' ? 'B3: Periode Penjemputan' : 'B3: Pendaftaran' }}</h1>
 
         @if (session('success'))
             <div class="b3-alert b3-alert--ok" role="status">{{ session('success') }}</div>

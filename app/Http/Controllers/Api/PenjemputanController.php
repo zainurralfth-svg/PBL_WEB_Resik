@@ -17,10 +17,9 @@ class PenjemputanController extends Controller
             'id_petugas' => 'required|integer|exists:petugas,id_petugas',
             'nama_admin' => 'required|string',
             'waktu' => 'required|date',
-            'lokasi' => 'required|string',
+            'lokasi' => 'required|string|max:255',
             'berat' => 'required|numeric|min:0.1|max:1000',
-            'keterangan' => 'nullable|string',
-            'status' => 'nullable|in:diproses,disetujui,ditolak',
+            'keterangan' => 'nullable|string|max:500',
             'foto' => 'nullable|image|mimes:jpg,jpeg,png|max:5120',
         ], [
                 'berat.required' => 'Berat wajib diisi.',
@@ -38,11 +37,11 @@ class PenjemputanController extends Controller
 
         $petugas = Petugas::find($request->id_petugas);
 
-        if (!$petugas) {
+        if (! $petugas->isBankSampah()) {
             return response()->json([
                 'status' => 'error',
-                'message' => 'Petugas tidak ditemukan'
-            ], 404);
+                'message' => 'Hanya petugas bank sampah desa yang dapat mengajukan penjemputan.'
+            ], 403);
         }
 
         try {
@@ -53,7 +52,7 @@ class PenjemputanController extends Controller
                 'lokasi' => $request->lokasi,
                 'berat' => $request->berat,
                 'keterangan' => $request->keterangan,
-                'status' => $request->status ?? 'diproses',
+                'status' => 'diproses',
             ];
 
             if ($request->hasFile('foto')) {

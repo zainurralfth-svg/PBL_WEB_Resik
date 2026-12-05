@@ -140,7 +140,6 @@ class B3WargaController extends Controller
                 'id'     => $j->id_jenis_sampah,
                 'nama'   => $j->jenis,
                 'satuan' => $j->satuan,
-                'harga'  => (float) $j->harga,
             ])
             ->values();
 

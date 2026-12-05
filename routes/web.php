@@ -174,7 +174,7 @@ Route::prefix('admin')->name('admin.')->group(function () {
             });
 
             // ── Jenis Sampah ──
-            Route::prefix('jenis-sampah')->name('jenis-sampah.')->group(function () {
+            Route::prefix('jenis-sampah')->name('jenis-sampah.')->middleware('role:super_admin')->group(function () {
                 Route::get('/', [JenisSampahController::class, 'index'])->name('index');
                 Route::get('/create', [JenisSampahController::class, 'create'])->name('create');
                 Route::post('/', [JenisSampahController::class, 'store'])->name('store');
@@ -184,13 +184,11 @@ Route::prefix('admin')->name('admin.')->group(function () {
             });
 
             // ── Penjemputan ──
-            Route::prefix('penjemputan')->name('penjemputan.')->group(function () {
+            Route::prefix('penjemputan')->name('penjemputan.')->middleware('role:super_admin')->group(function () {
                 Route::get('/', [PenjemputanController::class, 'index'])->name('index');
                 Route::get('/{id}/detail', [PenjemputanController::class, 'show'])->name('show');
                 Route::patch('/{id}/approve', [PenjemputanController::class, 'approve'])->name('approve');
                 Route::delete('/{id}/reject', [PenjemputanController::class, 'reject'])->name('reject');
-                Route::post('/store', [PenjemputanController::class, 'storeFromAdmin'])->name('store');
-                Route::get('/list/{adminId}', [PenjemputanController::class, 'indexByAdmin'])->name('list');
             });
 
             // ── Setor Sampah ──
@@ -201,25 +199,21 @@ Route::prefix('admin')->name('admin.')->group(function () {
                 Route::post('/', [SetorController::class, 'store'])->name('store');
                 Route::put('/{id}', [SetorController::class, 'update'])->name('update');
             });
+                Route::get('/tarik', [PenarikanController::class, 'index'])
+                ->middleware('role:super_admin')
+                ->name('shortcut.tarik');
+        });
 
-            // ── Shortcut Sidebar (opsional) ──
-            Route::get('/tarik', [PenarikanController::class, 'index'])->name('shortcut.tarik');
-        }); // ← ✅ TUTUP group bank-sampah (SEMUA route bank sampah harus di dalam sini!)
-
-            // ── B3: modul sendiri (sejajar Bank Sampah) ──
+                   // ── B3: modul sendiri (sejajar Bank Sampah) ──
+                // ── B3: modul sendiri (khusus super admin) ──
         Route::prefix('b3')->name('b3.')->middleware('role:super_admin')->group(function () {
-            // Halaman Data Penjemputan B3 (halaman sendiri, terpisah dari Periode)
             Route::get('/penjemputan', [B3PendaftaranController::class, 'index'])->name('penjemputan.index');
-
-            // Halaman Pendaftaran B3 (tab Pendaftaran, halaman sendiri - TIDAK lagi dialihkan ke Penjemputan)
             Route::get('/pendaftaran', [B3PendaftaranController::class, 'pendaftaran'])->name('pendaftaran.index');
-
-            Route::get('/pendaftaran/export', [B3PendaftaranController::class, 'export'])->name('pendaftaran.export');
+            Route::get('/penjemputan/export', [B3PendaftaranController::class, 'export'])->name('penjemputan.export');
             Route::post('/pendaftaran/{id}/tugaskan', [B3PendaftaranController::class, 'tugaskan'])
                 ->whereNumber('id')
                 ->name('pendaftaran.tugaskan');
 
-            // Halaman Periode B3
             Route::get('/periode', [B3PeriodeController::class, 'index'])->name('periode.index');
             Route::post('/periode', [B3PeriodeController::class, 'store'])->name('periode.store');
             Route::post('/periode/{id}/tugaskan', [B3PeriodeController::class, 'tugaskan'])
@@ -229,8 +223,7 @@ Route::prefix('admin')->name('admin.')->group(function () {
                 ->whereNumber('id')
                 ->name('periode.update');
 
-            // Jenis B3 (khusus super admin)
-            Route::prefix('jenis')->name('jenis.')->middleware('role:super_admin')->group(function () {
+            Route::prefix('jenis')->name('jenis.')->group(function () {
                 Route::get('/', [B3JenisController::class, 'index'])->name('index');
                 Route::get('/create', [B3JenisController::class, 'create'])->name('create');
                 Route::post('/', [B3JenisController::class, 'store'])->name('store');

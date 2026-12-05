@@ -80,6 +80,13 @@ class Petugas extends Authenticatable
         return null;
     }
 
+    public function isBankSampah(): bool
+    {
+        return strpos((string) $this->level, 'bank_sampah_') === 0
+            && $this->desa_id !== null
+            && $this->desa_id > 0;
+    }
+
     public function getDesaAttribute()
     {
         $idDesa = $this->desa_id;
