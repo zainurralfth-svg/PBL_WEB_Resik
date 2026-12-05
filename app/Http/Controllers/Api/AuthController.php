@@ -14,6 +14,7 @@ use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rules\Password;
 use App\Helpers\BarcodeHelper;
+use Illuminate\Support\Facades\RateLimiter;
 
 class AuthController extends Controller
 {
@@ -154,6 +155,7 @@ class AuthController extends Controller
                 'timestamp' => now()->format('Y-m-d H:i:s'),
                 'data' => [
                     'tipe' => 'masyarakat',
+                    'token' => $user->createToken('mobile')->plainTextToken,
                     'user' => [
                         'id_masyarakat' => $user->id_masyarakat,
                         'nama' => $user->nama,
@@ -184,6 +186,7 @@ class AuthController extends Controller
                 'timestamp' => now()->format('Y-m-d H:i:s'),
                 'data' => [
                     'tipe' => 'pns',
+                    'token' => $user->createToken('mobile')->plainTextToken,
                     'user' => [
                         'id_pns' => $user->id_pns,
                         'nama' => $user->nama,
@@ -220,6 +223,7 @@ class AuthController extends Controller
                 'timestamp' => now()->format('Y-m-d H:i:s'),
                 'data' => [
                     'tipe' => 'petugas',
+                    'token' => $user->createToken('mobile')->plainTextToken,
                     'user' => [
                         'id_petugas'   => $user->id_petugas,
                         'nama_lengkap' => $user->nama_lengkap,
@@ -279,7 +283,7 @@ class AuthController extends Controller
         }
 
         // Generate OTP 4 digit
-        $otp = str_pad(rand(1000, 9999), 4, '0', STR_PAD_LEFT);
+        $otp = str_pad((string) random_int(0, 9999), 4, '0', STR_PAD_LEFT);
         $otp_expires = date('Y-m-d H:i:s', strtotime('+10 minutes'));
 
         // Simpan OTP ke database
@@ -338,6 +342,14 @@ class AuthController extends Controller
         $email = trim($request->email);
         $otp = $request->otp;
 
+        $kunci = 'verify-otp:' . strtolower($email);
+        if (RateLimiter::tooManyAttempts($kunci, 5)) {
+            $menit = (int) ceil(RateLimiter::availableIn($kunci) / 60);
+            return response()->json([
+                'status' => 'error',
+                'message' => "Terlalu banyak percobaan. Coba lagi dalam {$menit} menit."
+            ], 429);
+        }
         // Cek di tabel masyarakat
         $user = Masyarakat::where('email', $email)
             ->where('otp', $otp)
@@ -353,11 +365,16 @@ class AuthController extends Controller
         }
 
         if (!$user) {
+            RateLimiter::hit($kunci, 900); // hitung percobaan gagal, kunci 15 menit
             return response()->json([
                 'status' => 'error',
                 'message' => 'Kode verifikasi salah atau sudah kadaluarsa'
             ], 422);
         }
+
+        RateLimiter::clear($kunci);
+
+        // Generate reset token untuk langkah selanjutnya
 
         // Generate reset token untuk langkah selanjutnya
         $resetToken = bin2hex(random_bytes(32));
@@ -527,8 +544,6 @@ class AuthController extends Controller
     public function saveFcmToken(Request $request)
     {
         $validator = Validator::make($request->all(), [
-            'user_id' => 'required|integer',
-            'tipe' => 'required|in:masyarakat,pns,petugas',
             'fcm_token' => 'required|string',
         ]);
 
@@ -539,38 +554,8 @@ class AuthController extends Controller
             ], 422);
         }
 
-        switch ($request->tipe) {
-
-            case 'masyarakat':
-
-                $user = Masyarakat::find($request->user_id);
-
-                break;
-
-            case 'pns':
-
-                $user = Pns::find($request->user_id);
-
-                break;
-
-            case 'petugas':
-
-                $user = Petugas::find($request->user_id);
-
-                break;
-
-            default:
-
-                $user = null;
-        }
-
-        if (!$user) {
-
-            return response()->json([
-                'status' => 'error',
-                'message' => 'User tidak ditemukan'
-            ], 404);
-        }
+        // Pemilik token = pengguna yang sedang login (bukan user_id dari permintaan)
+        $user = $request->user();
 
         $user->fcm_token = $request->fcm_token;
         $user->save();
@@ -580,7 +565,6 @@ class AuthController extends Controller
             'message' => 'FCM Token berhasil disimpan'
         ]);
     }
-
     public function sendEmailOtp(Request $request)
     {
         $validator = Validator::make($request->all(), [
@@ -702,12 +686,24 @@ class AuthController extends Controller
             ], 404);
         }
 
+        $kunci = 'verify-email-otp:' . $request->tipe . ':' . $request->user_id;
+        if (RateLimiter::tooManyAttempts($kunci, 5)) {
+            $menit = (int) ceil(RateLimiter::availableIn($kunci) / 60);
+            return response()->json([
+                'status' => 'error',
+                'message' => "Terlalu banyak percobaan. Coba lagi dalam {$menit} menit."
+            ], 429);
+        }
+
         if ($user->otp != $request->otp) {
+            RateLimiter::hit($kunci, 900);
             return response()->json([
                 'status' => 'error',
                 'message' => 'OTP salah'
             ], 422);
         }
+
+        RateLimiter::clear($kunci);
 
         if (now()->gt($user->otp_expires)) {
             return response()->json([

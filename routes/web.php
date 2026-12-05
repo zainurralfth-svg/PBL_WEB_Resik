@@ -49,7 +49,7 @@ Route::prefix('admin')->name('admin.')->group(function () {
     // ── Guest routes (belum login) ──
     Route::middleware('guest:admin')->group(function () {
         Route::get('/login', [AdminAuthController::class, 'showLoginForm'])->name('login');
-        Route::post('/login', [AdminAuthController::class, 'login'])->name('login.post');
+        Route::post('/login', [AdminAuthController::class, 'login'])->middleware('throttle:5,1')->name('login.post');
     });
 
     // ── Protected routes (sudah login) ──
@@ -240,33 +240,6 @@ Route::prefix('admin')->name('admin.')->group(function () {
     }); // ← Tutup middleware auth:admin
 
 }); // ← Tutup prefix admin
-
-// API Route untuk detail user (di luar group admin agar URL konsisten)
-Route::middleware('auth:admin')->prefix('admin')->group(function () {
-    Route::get('/api/users/{id}', function ($id) {
-        $user = DB::table('masyarakat')
-            ->where('id_masyarakat', $id)
-            ->first();
-
-        if (!$user) {
-            return response()->json(['error' => 'User not found'], 404);
-        }
-
-        return response()->json([
-            'id_masyarakat' => $user->id_masyarakat,
-            'nama' => $user->nama,
-            'email' => $user->email,
-            'jenis_kelamin' => $user->jenis_kelamin,
-            'no_telp' => $user->no_telp,
-            'pekerjaan' => $user->pekerjaan,
-            'alamat' => $user->alamat,
-            'saldo_bank_sampah' => $user->saldo_bank_sampah ?? 0,
-            'qr_code_path' => $user->qr_code_path,
-            'created_at' => $user->created_at,
-        ]);
-    })->name('admin.api.users.show');
-});
-
 
 // ── Download APK Route (Public) ──
 Route::get('/download-apk', function () {

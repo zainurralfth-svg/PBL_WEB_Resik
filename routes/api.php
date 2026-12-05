@@ -25,10 +25,8 @@ use App\Http\Controllers\Api\B3PetugasController;
 // ==================== 🔓 PUBLIC ROUTES (Tanpa Login) ====================
 
 // Auth - Register & Login
-Route::post('/register', [AuthController::class, 'register']);
-Route::post('/login', [AuthController::class, 'login']);
-
-Route::post('/save-fcm-token', [AuthController::class, 'saveFcmToken']);
+Route::post('/register', [AuthController::class, 'register'])->middleware('throttle:10,1');
+Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:10,1');
 
 // Notifikasi User
 Route::get('/notifications', [App\Http\Controllers\Api\NotificationController::class, 'index']);
@@ -59,14 +57,14 @@ Route::prefix('petugas')->group(function () {
 });
 
 // Auth - Forgot Password Flow
-Route::post('/forgot-password', [AuthController::class, 'forgotPassword']);
-Route::post('/verify-otp', [AuthController::class, 'verifyOtp']);
-Route::post('/reset-password', [AuthController::class, 'resetPassword']);
+Route::post('/forgot-password', [AuthController::class, 'forgotPassword'])->middleware('throttle:3,1');
+Route::post('/verify-otp', [AuthController::class, 'verifyOtp'])->middleware('throttle:10,1');
+Route::post('/reset-password', [AuthController::class, 'resetPassword'])->middleware('throttle:10,1');
 
 // Profile routes
 Route::post('/profile', [ProfileController::class, 'update']);
-Route::post('/send-email-otp', [AuthController::class, 'sendEmailOtp']);
-Route::post('/verify-email-otp', [AuthController::class, 'verifyEmailOtp']);
+Route::post('/send-email-otp', [AuthController::class, 'sendEmailOtp'])->middleware('throttle:3,1');
+Route::post('/verify-email-otp', [AuthController::class, 'verifyEmailOtp'])->middleware('throttle:10,1');
 Route::put('/update-email', [AuthController::class, 'updateEmail']);
 Route::put('/update-password', [AuthController::class, 'updatePassword']);
 
@@ -88,8 +86,6 @@ Route::get('/riwayat-penjemputan/{admin_id}', [PenjemputanController::class, 'in
 // ==================== KONFIRMASI SETOR ADMIN ====================
 Route::get('/setor-need-confirmation/{id_petugas}', [KonfirmasiSetorController::class, 'getNeedConfirmation']);
 Route::get('/jenis-sampah-list', [KonfirmasiSetorController::class, 'getJenisSampah']);
-Route::put('/konfirmasi-setor/{id_transaksi}', [KonfirmasiSetorController::class, 'confirm']);
-Route::delete('/tolak-setor/{id_transaksi}', [KonfirmasiSetorController::class, 'reject']);
 Route::get('/setor-statistics/{id_petugas}', [KonfirmasiSetorController::class, 'getStatistics']);
 Route::get('/setor-history/{id_petugas}', [KonfirmasiSetorController::class, 'getHistory']);
 
@@ -108,6 +104,12 @@ Route::get('/desas', [WilayahController::class, 'desas']);
 Route::middleware('auth:sanctum')->group(function () {
     Route::post('/logout', [AuthController::class, 'logout']);
     Route::get('/user/total-setoran', [AuthController::class, 'totalSetoran']); // GET: Total setoran
+
+    // 🔐 Endpoint yang menyentuh uang / identitas
+    Route::post('/save-fcm-token', [AuthController::class, 'saveFcmToken']);
+    Route::post('/penarikan', [PenarikanController::class, 'store']);
+    Route::put('/konfirmasi-setor/{id_transaksi}', [KonfirmasiSetorController::class, 'confirm']);
+    Route::delete('/tolak-setor/{id_transaksi}', [KonfirmasiSetorController::class, 'reject']);
 });
 
 // 📝 Laporan Sampah Ilegal
@@ -118,7 +120,6 @@ Route::get('/laporan/{id}', [LaporanController::class, 'show']);
 Route::get('/get-saldo', [AuthController::class, 'getSaldo']);
 
 // 💰 Penarikan Dana (Bank Sampah)
-Route::post('/penarikan', [PenarikanController::class, 'store']);
 Route::get('/penarikan', [PenarikanController::class, 'index']);
 Route::get('/penarikan/{id}', [PenarikanController::class, 'show']); 
 

@@ -91,7 +91,7 @@ class KonfirmasiSetorController extends Controller
         $request->validate([
             'id_jenis_sampah' => 'required|integer|exists:jenis_sampah,id_jenis_sampah',
             'berat' => 'required|numeric|min:0.1|max:1000',
-            'id_petugas' => 'required|integer',
+            'id_petugas' => 'nullable|integer',
             'catatan' => 'nullable|string',
         ], [
                 'berat.required' => 'Berat wajib diisi.',
@@ -100,9 +100,18 @@ class KonfirmasiSetorController extends Controller
                 'berat.max'      => 'Berat maksimal 1000 kg.',
             ]);
 
+        // Identitas petugas diambil dari token login, bukan dari isi permintaan
+        $petugas = $request->user();
+        if (!$petugas instanceof \App\Models\Petugas) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Hanya petugas yang dapat mengonfirmasi setoran.'
+            ], 403);
+        }
+
         try {
             // ✅ PERBAIKAN #1: Gunakan lockForUpdate() di dalam transaction
-            $result = DB::transaction(function () use ($request, $idTransaksi) {
+            $result = DB::transaction(function () use ($request, $idTransaksi, $petugas) {
                 // ✅ LOCK BARIS INI agar tidak bisa diakses request lain
                 $transaksi = TransaksiSetor::where('id_transaksi', $idTransaksi)
                     ->lockForUpdate()  // ✅ PESSIMISTIC LOCKING
@@ -110,6 +119,11 @@ class KonfirmasiSetorController extends Controller
 
                 if (!$transaksi) {
                     throw new \Exception('Transaksi tidak ditemukan');
+                }
+
+                // Hanya petugas yang menangani transaksi ini yang boleh mengonfirmasi
+                if ((int) $transaksi->id_petugas !== (int) $petugas->id_petugas) {
+                    throw new \Exception('Anda tidak berwenang memproses transaksi ini');
                 }
 
                 // ✅ PERBAIKAN #2: Validasi DI DALAM transaction
@@ -139,7 +153,7 @@ class KonfirmasiSetorController extends Controller
                 $transaksi->berat = $request->berat;
                 $transaksi->harga_per_kg = $jenis->harga;
                 $transaksi->total_rupiah = $request->berat * $jenis->harga;
-                $transaksi->dikoreksi_oleh = $request->id_petugas;
+                $transaksi->dikoreksi_oleh = $petugas->id_petugas;
                 $transaksi->tanggal_koreksi = now();
                 $transaksi->save();
 
@@ -162,7 +176,6 @@ class KonfirmasiSetorController extends Controller
             // ✅ Kirim notifikasi DI LUAR transaction (agar tidak memperlambat)
             $result->refresh();
             $user = $result->masyarakat ?? $result->pns;
-            $petugas = \App\Models\Petugas::find($result->id_petugas);  // ✅ TAMBAH INI
 
             $notification = new NotificationService();
 
@@ -205,11 +218,19 @@ class KonfirmasiSetorController extends Controller
     /**
      * DELETE /api/tolak-setor/{id_transaksi}
      */
-    public function reject($idTransaksi)
+    public function reject(Request $request, $idTransaksi)
     {
+        $petugas = $request->user();
+        if (!$petugas instanceof \App\Models\Petugas) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Hanya petugas yang dapat menolak setoran.'
+            ], 403);
+        }
+
         try {
             // ✅ PERBAIKAN: Gunakan lockForUpdate() di dalam transaction
-            $result = DB::transaction(function () use ($idTransaksi) {
+            $result = DB::transaction(function () use ($idTransaksi, $petugas) {
                 // ✅ LOCK BARIS agar tidak bisa diakses request lain
                 $transaksi = TransaksiSetor::where('id_transaksi', $idTransaksi)
                     ->lockForUpdate()  // ✅ PESSIMISTIC LOCKING
@@ -217,6 +238,11 @@ class KonfirmasiSetorController extends Controller
 
                 if (!$transaksi) {
                     throw new \Exception('Transaksi tidak ditemukan');
+                }
+
+                // Hanya petugas yang menangani transaksi ini yang boleh menolak
+                if ((int) $transaksi->id_petugas !== (int) $petugas->id_petugas) {
+                    throw new \Exception('Anda tidak berwenang memproses transaksi ini');
                 }
 
                 // ✅ VALIDASI DI DALAM transaction (setelah lock)
