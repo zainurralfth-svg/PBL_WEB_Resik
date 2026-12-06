@@ -43,8 +43,12 @@
                            <div class="upload-hint">Format: JPG, JPEG, PNG, GIF. Maksimal 10MB.</div>
                         </div>
                         {{-- FUNGSI: Preview gambar yang tampil setelah file dipilih atau saat mode edit --}}
-                        <div class="upload-preview {{ isset($artikel) && $artikel->foto ? 'show' : '' }}"
-                           src="{{ isset($artikel) && $artikel->foto ? asset('uploads/' . ltrim(preg_replace('#^(storage|uploads)/#', '', $artikel->foto), '/')) : '' }}"
+                        <div class="upload-preview {{ isset($artikel) && $artikel->foto ? 'show' : '' }}">
+                            <img id="previewImage"
+                                @if (isset($artikel) && $artikel->foto)
+                                    src="{{ asset('uploads/' . ltrim(preg_replace('#^(storage|uploads)/#', '', $artikel->foto), '/')) }}"
+                                @endif
+                                alt="Pratinjau foto artikel">
                             {{-- FUNGSI: Tombol untuk menghapus gambar yang sudah dipilih --}}
                             <button type="button" class="remove-image" onclick="removeImage()"
                                 title="Hapus gambar">×</button>

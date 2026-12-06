@@ -35,19 +35,6 @@ class PenarikanController extends Controller
             ], 422);
         }
 
-        // Identitas pemohon diambil dari token login, bukan dari isi permintaan
-        $authUser = $request->user();
-        if ($authUser instanceof \App\Models\Masyarakat) {
-            $request->merge(['tipe_user' => 'masyarakat', 'id_masyarakat' => $authUser->id_masyarakat, 'id_pns' => null]);
-        } elseif ($authUser instanceof \App\Models\Pns) {
-            $request->merge(['tipe_user' => 'pns', 'id_pns' => $authUser->id_pns, 'id_masyarakat' => null]);
-        } else {
-            return response()->json([
-                'status' => 'error',
-                'message' => 'Hanya warga atau PNS yang dapat mengajukan penarikan.'
-            ], 403);
-        }
-
         try {
             DB::beginTransaction();
 
@@ -58,17 +45,14 @@ class PenarikanController extends Controller
             if ($request->tipe_user === 'masyarakat') {
 
                 $user = \App\Models\Masyarakat::with('desa')
-                    ->lockForUpdate()
                     ->find($request->id_masyarakat);
             } else {
 
                 $user = \App\Models\Pns::with('dinas')
-                    ->lockForUpdate()
                     ->find($request->id_pns);
             }
 
             if (!$user) {
-                DB::rollBack();
                 return response()->json([
                     'status' => 'error',
                     'message' => 'User tidak ditemukan'
@@ -76,7 +60,6 @@ class PenarikanController extends Controller
             }
 
             if ($user->saldo < $request->jumlah_uang) {
-                DB::rollBack();
                 return response()->json([
                     'status' => 'error',
                     'message' => 'Saldo tidak mencukupi'
