@@ -15,16 +15,12 @@
         $opsiSatuan = [
             'Kg'  => ['label' => 'Kg (Kilogram)', 'isian' => 'Warga mengisi perkiraan berat (kg)'],
             'Lt'  => ['label' => 'Lt (Liter)',    'isian' => 'Warga mengisi perkiraan volume (liter)'],
-            'Pcs' => ['label' => 'Pcs (Buah)',    'isian' => 'Tanpa perkiraan, jumlah dicatat petugas'],
         ];
 
-        // Samakan huruf besar/kecil dengan data lama (misal "kg" jadi "Kg"); satuan lain tetap ditampilkan
+        // Samakan huruf besar/kecil dengan data lama (misal "kg" jadi "Kg")
         $satuanAktif = (string) old('satuan', $jenis->satuan ?? '');
         foreach (array_keys($opsiSatuan) as $kunci) {
             if (strcasecmp($kunci, $satuanAktif) === 0) { $satuanAktif = $kunci; }
-        }
-        if ($satuanAktif !== '' && ! isset($opsiSatuan[$satuanAktif])) {
-            $opsiSatuan[$satuanAktif] = ['label' => $satuanAktif, 'isian' => 'Tanpa perkiraan, jumlah dicatat petugas'];
         }
 
         $aktifSekarang = (int) old('aktif', $edit ? (int) $jenis->aktif : 1);

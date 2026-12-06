@@ -8,8 +8,10 @@ use App\Models\Tps;
 use App\Models\Penarikan;
 use App\Models\TransaksiSetor;
 use App\Models\Artikel;
+use App\Models\B3Pendaftaran;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 class DashboardController extends Controller
 {
@@ -79,6 +81,9 @@ class DashboardController extends Controller
         $totalPenarikan = Penarikan::count();
         $totalSetor = TransaksiSetor::count();
         $totalArtikel = Artikel::count();
+        $totalPenjemputanB3 = Schema::hasTable((new B3Pendaftaran)->getTable())
+            ? B3Pendaftaran::count()
+            : 0;
 
         // ========== 4. ✅ CHART DATA (PER MINGGU 1-5) ==========
         // Sumbu X: Minggu 1, 2, 3, 4, [5]
@@ -153,6 +158,7 @@ class DashboardController extends Controller
             'totalPenarikan',
             'totalSetor',
             'totalArtikel',
+            'totalPenjemputanB3',
 
             // Chart Data
             'chartLabels',

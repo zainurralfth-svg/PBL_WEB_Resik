@@ -1,8 +1,3 @@
-{{--
-    Halaman DATA PENJEMPUTAN B3 (halaman sendiri, tidak lagi digabung dengan Periode).
-    Dipanggil dari B3PendaftaranController@index.
-    Variabel: $pendaftarans, $desas, $petugasDlh, $periodes, $petugasPeriode, $tabelBelumAda
---}}
 @extends('layouts.admin')
 
 @section('title', 'Data Penjemputan B3')
@@ -15,9 +10,6 @@
 @section('content')
     @php
         $periodes = $periodes ?? collect();
-        $petugasPeriode = $petugasPeriode ?? null;
-        $ruteTugaskanSemua = \Illuminate\Support\Facades\Route::has('admin.bank-sampah.b3.pendaftaran.tugaskan-semua')
-            ? route('admin.bank-sampah.b3.pendaftaran.tugaskan-semua') : '';
     @endphp
 
     {{-- Kolom pencarian --}}
@@ -33,12 +25,6 @@
     <div class="b3-card">
         <h1 class="b3-title">Data Penjemputan B3</h1>
 
-        @if (session('success'))
-            <div class="b3-alert b3-alert--ok" role="status">{{ session('success') }}</div>
-        @endif
-        @if (session('error'))
-            <div class="b3-alert b3-alert--err" role="alert">{{ session('error') }}</div>
-        @endif
         @if ($errors->any())
             <div class="b3-alert b3-alert--err" role="alert">{{ $errors->first() }}</div>
         @endif
@@ -49,7 +35,7 @@
             </div>
         @endif
 
-        {{-- Filter periode + desa --}}
+        {{-- Filter periode + desa + Export --}}
         <form method="GET" action="{{ route('admin.b3.penjemputan.index') }}" class="b3-filter b3-filter--bar">
             @if (request('q')) <input type="hidden" name="q" value="{{ request('q') }}"> @endif
 
@@ -71,18 +57,11 @@
                 @endforeach
             </select>
 
-            <button type="button" class="b3-tugaskan-semua" id="b3-tugaskan-semua"
-                data-action="{{ $ruteTugaskanSemua }}">
-                Tugaskan semua ke {{ $petugasPeriode->nama_lengkap ?? 'petugas periode' }}
-            </button>
+            <a href="{{ route('admin.b3.penjemputan.export', request()->query()) }}" class="b3-export">
+                <img src="{{ asset('assets/icons/excel.png') }}" alt="">
+                Export Excel
+            </a>
         </form>
-        @if ($ruteTugaskanSemua)
-            <form method="POST" action="{{ $ruteTugaskanSemua }}" id="b3-tugaskan-semua-form" style="display:none">
-                @csrf
-                <input type="hidden" name="periode_id" value="{{ request('periode_id') }}">
-                <input type="hidden" name="desa_id" value="{{ request('desa_id') }}">
-            </form>
-        @endif
 
         {{-- Tabel --}}
         <div class="b3-tablewrap">
@@ -90,10 +69,11 @@
                 <thead>
                     <tr>
                         <th>Nama</th>
-                        <th>Gambar</th>
+                        <th>Foto Bukti</th>
                         <th>Desa</th>
                         <th>B3 Didaftarkan</th>
                         <th>Est. berat</th>
+                        <th>Jumlah Aktual</th>
                         <th>Status</th>
                         <th>Petugas DLH</th>
                     </tr>
@@ -114,25 +94,18 @@
                                 @endif
                             </td>
                             <td>{{ $row->desa->nama_desa ?? '-' }}</td>
-                            <td>{{ $row->items_text ?: '-' }}</td>
+                            <td>{{ $row->items->pluck('jenis_b3')->implode(', ') ?: '-' }}</td>
                             <td>{{ $row->est_berat_label }}</td>
+                            <td>{{ $row->items_dibawa_petugas_text }}</td>
                             <td><span class="b3-pill b3-pill--{{ $row->status }}">{{ $row->status_label }}</span></td>
-                            <td>
-                                @if ($row->status === 'terdaftar')
-                                    <button type="button" class="b3-tugaskan"
-                                        data-action="{{ route('admin.b3.pendaftaran.tugaskan', $row->id) }}"
-                                        data-nama="{{ $row->nama_pendaftar }}"
-                                        data-info="Desa {{ $row->desa->nama_desa ?? '-' }}"
-                                        data-petugas="{{ $petugasPeriode->id_petugas ?? '' }}">Tugaskan</button>
-                                @else
-                                    {{ $row->petugas->nama_lengkap ?? '-' }}
-                                @endif
-                            </td>
+                            <td>{{ $row->petugas->nama_lengkap ?? $row->periode?->petugas?->nama_lengkap ?? '-' }}</td>
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="7" class="b3-kosong">
+                            <td colspan="8" class="b3-kosong">
                                 Belum ada data penjemputan B3 @if (request('desa_id') || request('periode_id') || request('q')) dengan filter ini @endif.
+                            </td>
+                                                        Belum ada data penjemputan B3 @if (request('desa_id') || request('periode_id') || request('q')) dengan filter ini @endif.
                             </td>
                         </tr>
                     @endforelse
@@ -144,10 +117,8 @@
             <div class="b3-pager">{{ $pendaftarans->links('vendor.pagination.b3') }}</div>
         @endif
     </div>
-
-    @include('admin.B3.Modals.Tugaskan-Petugas')
 @endsection
 
 @push('scripts')
-    <script src="{{ asset('js/b3-pendaftaran.js?v=' . time()) }}"></script>
+    @include('admin.b3.partials.success-modal')
 @endpush

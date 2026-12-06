@@ -6,7 +6,7 @@
 
     // Get notification counts (hanya 3 menu yang butuh badge)
     $laporanCount = \App\Models\Laporan::where('status', 'diproses')->count() ?? 0;
-    $penarikanCount = \App\Models\Penarikan::where('status', 'diproses')->count() ?? 0;
+    $penarikanCount = ($isSubAdmin ?? false) ? 0 : (\App\Models\Penarikan::where('status', 'diproses')->count() ?? 0);
     $penjemputanCount = \App\Models\Penjemputan::where('status', 'diproses')->count() ?? 0;
 @endphp
 
@@ -83,6 +83,7 @@
                     </li>
 
                     {{-- ✅ Data Penarikan (dengan badge) --}}
+                @if(!$isSubAdmin)
                     <li class="mobile-menu-item" data-menu="penarikan">
                         <a href="{{ route('admin.bank-sampah.penarikan.index') }}" class="mobile-menu-link">
                             <i class="fas fa-money-bill-wave"></i>
@@ -100,6 +101,7 @@
                             <span>Jenis & Harga Sampah</span>
                         </a>
                     </li>
+                @endif
 
                     {{-- ✅ Penjemputan (dengan badge) --}}
                     <li class="mobile-menu-item" data-menu="penjemputan">

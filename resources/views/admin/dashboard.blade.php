@@ -31,6 +31,7 @@
     $totalPenarikan = $totalPenarikan ?? 0;
     $totalSetor = $totalSetor ?? 0;
     $totalArtikel = $totalArtikel ?? 0;
+    $totalPenjemputanB3 = $totalPenjemputanB3 ?? 0;
 
     // Data chart
     $chartData = $chartData ?? [0, 0, 0, 0, 0, 0, 0];
@@ -151,6 +152,22 @@
                 <div class="stat-content">
                     <span class="stat-label">Total Artikel</span>
                     <span class="stat-value">{{ number_format($totalArtikel) }}</span>
+                    <span class="stat-trend text-gray"></span>
+                </div>
+            </div>
+
+            <!-- Total Penjemputan B3 -->
+            <div class="stat-card card-b3">
+                <div class="stat-icon">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="icon" fill="none" viewBox="0 0 24 24"
+                        stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M3 7h11v10H3zM14 10h4l3 3v4h-7zM7 20a2 2 0 1 0 0-4 2 2 0 0 0 0 4zm10 0a2 2 0 1 0 0-4 2 2 0 0 0 0 4z" />
+                    </svg>
+                </div>
+                <div class="stat-content">
+                    <span class="stat-label">Total Penjemputan B3</span>
+                    <span class="stat-value">{{ number_format($totalPenjemputanB3) }}</span>
                     <span class="stat-trend text-gray"></span>
                 </div>
             </div>

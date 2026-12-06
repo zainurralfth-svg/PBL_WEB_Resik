@@ -112,6 +112,7 @@ class B3PetugasController extends Controller
             'est_berat'          => (float) $t->est_berat,
             'est_liter'          => (float) $t->est_liter,
             'berat_dijemput'     => $t->berat_dijemput !== null ? (float) $t->berat_dijemput : null,
+            'liter_dijemput'     => $t->liter_dijemput !== null ? (float) $t->liter_dijemput : null,
             'catatan_verifikasi' => $t->catatan_verifikasi,
             'bisa_dijemput'      => (bool) $t->periode?->bisaDijemput(),
             'mulai_jemput'       => $t->periode?->tgl_tutup?->copy()->addDay()->format('d-m-Y'),
@@ -260,6 +261,7 @@ class B3PetugasController extends Controller
             'status'  => $request->input('status', 'selesai'),
             // Flutter lama mengirim berat aktual lewat field est_berat
             'berat'   => $request->input('berat_dijemput', $request->input('est_berat')),
+            'liter'   => $request->input('liter_dijemput'),
             'catatan' => $request->input('catatan_verifikasi'),
             'items'   => $items,
             'foto'    => $request->file('foto'),
@@ -268,8 +270,9 @@ class B3PetugasController extends Controller
         $validator = Validator::make($input, [
             'status'         => ['in:selesai'],
             'berat'          => ['nullable', 'numeric', 'gte:0', 'max:99999'],
+            'liter'          => ['nullable', 'numeric', 'gte:0', 'max:99999'],
             'catatan'        => ['nullable', 'string', 'max:500'],
-            'items'          => ['required', 'array', 'min:1'],
+            'items'          => ['nullable', 'array'],
             'items.*.id'     => ['required', 'integer'],
             'items.*.jumlah' => ['required', 'numeric', 'min:0', 'max:99999'],
             'foto'           => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
@@ -333,13 +336,17 @@ class B3PetugasController extends Controller
                     ]);
                 }
             }
-
-            // Berat dijemput = jumlah item bersatuan Kg (kecuali app lama masih mengirim berat sendiri)
             $beratTotal = $input['berat'];
             if ($beratTotal === null || $beratTotal === '') {
                 $beratTotal = $p->items()->get()
                     ->where('ukur', 'kg')
                     ->sum(fn ($i) => (float) $i->jumlah_petugas);
+            }
+            $beratTotal = (float) $beratTotal;
+            $literTotal = (float) ($input['liter'] ?? 0);
+
+            if ($beratTotal <= 0 && $literTotal <= 0) {
+                return ['kode' => 422, 'pesan' => 'Isi berat (kg) atau volume (liter) aktual.'];
             }
 
             // Foto bukti -> public/uploads/b3 (sama seperti folder uploads lain; URL lewat ApiConfig.imageUrl)
@@ -358,6 +365,7 @@ class B3PetugasController extends Controller
                 'status'             => B3Pendaftaran::SELESAI,
                 'id_petugas'         => $idPetugas,
                 'berat_dijemput'     => $beratTotal,
+                'liter_dijemput'     => $literTotal > 0 ? $literTotal : null,
                 'tgl_dijemput'       => now(),
                 'catatan_verifikasi' => $input['catatan'],
                 'foto_bukti'         => $fotoPath,
@@ -553,7 +561,8 @@ public function tidakAda(Request $request, $id)
      * POST /petugas/b3-rute/selesai  (tombol "Selesaikan Rute")
      * Ditolak selama masih ada warga yang belum dijemput. Periode ditandai selesai
      * (selesai_at) hanya jika tidak ada lagi pendaftaran terdaftar/dijadwalkan di periode itu
-     * dan masa pendaftarannya sudah ditutup.
+     * dan masa pendaftarannya sudah ditutup. Periode kosong tetap bisa diselesaikan oleh
+     * petugas yang ditugaskan setelah masa pendaftaran ditutup.
      */
     public function selesaikanRute(Request $request)
     {
@@ -563,8 +572,19 @@ public function tidakAda(Request $request, $id)
         }
 
         $tugas = $this->tugasQuery($idPetugas)->get();
+        $today = Carbon::today()->toDateString();
+        $periodeKosong = B3Periode::query()
+            ->where('id_petugas', $idPetugas)
+            ->whereNull('selesai_at')
+            ->whereDate('tgl_tutup', '<=', $today)
+            ->whereNotExists(function ($query) {
+                $query->select(DB::raw(1))
+                    ->from('b3_pendaftarans')
+                    ->whereColumn('b3_pendaftarans.id_periode', 'b3_periode.id_periode');
+            })
+            ->pluck('id_periode');
 
-        if ($tugas->isEmpty()) {
+        if ($tugas->isEmpty() && $periodeKosong->isEmpty()) {
             return response()->json(['success' => false, 'message' => 'Tidak ada rute aktif.'], 422);
         }
 
@@ -576,9 +596,8 @@ public function tidakAda(Request $request, $id)
             ], 409);
         }
 
-        $today = Carbon::today()->toDateString();
-
-        foreach ($tugas->pluck('id_periode')->unique() as $idPeriode) {
+        $idPeriodeList = $tugas->pluck('id_periode')->merge($periodeKosong)->unique();
+        foreach ($idPeriodeList as $idPeriode) {
             $masihAda = B3Pendaftaran::where('id_periode', $idPeriode)
                 ->whereIn('status', [B3Pendaftaran::TERDAFTAR, B3Pendaftaran::DIJADWALKAN])
                 ->exists();

@@ -110,7 +110,13 @@ class B3WargaController extends Controller
      */
     public function show(Request $request, int $id)
     {
-        $b = B3Pendaftaran::with(['periode', 'items', 'petugas', 'masyarakat', 'pns'])->find($id);
+        $b = B3Pendaftaran::with([
+            'periode.petugas',
+            'items',
+            'petugas',
+            'masyarakat',
+            'pns',
+        ])->find($id);
 
         if (! $b) {
             return $this->gagal('Data tidak ditemukan', 404);
@@ -140,7 +146,6 @@ class B3WargaController extends Controller
                 'id'     => $j->id_jenis_sampah,
                 'nama'   => $j->jenis,
                 'satuan' => $j->satuan,
-                'harga'  => (float) $j->harga,
             ])
             ->values();
 
@@ -279,7 +284,25 @@ class B3WargaController extends Controller
             return $p;
         });
 
-        $pendaftaran->load(['periode', 'items', 'petugas', 'masyarakat', 'pns']);
+        $pendaftaran->load([
+            'periode.petugas',
+            'items',
+            'petugas',
+            'masyarakat',
+            'pns',
+        ]);
+
+                $dijadwalkan = $pendaftaran->status === B3Pendaftaran::DIJADWALKAN;
+
+        app(\App\Services\NotificationService::class)->sendB3(
+            $pemilik,
+            $dijadwalkan ? '📅 Penjemputan B3 Dijadwalkan' : '📝 Pendaftaran B3 Diterima',
+            $dijadwalkan
+                ? 'Pendaftaran limbah B3 Anda berhasil dan sudah dijadwalkan untuk dijemput petugas.'
+                : 'Pendaftaran limbah B3 Anda berhasil dikirim. Kami akan memberi tahu saat jadwal penjemputan ditentukan.',
+            $dijadwalkan ? 'b3_dijadwalkan' : 'b3_terdaftar',
+            $pendaftaran->id
+        );
 
         return response()->json([
             'success' => true,
@@ -353,7 +376,8 @@ class B3WargaController extends Controller
             'berat_terverifikasi' => $this->angka($b->berat_verifikasi),
             'alamat'              => $pemilik->alamat ?? null,
             'jadwal_jemput'       => $this->fmt($this->tanggalJemput($b), 'dddd, D MMM YYYY'),
-            'petugas'             => $b->petugas->nama_lengkap ?? null,
+            'petugas'             => $b->petugas?->nama_lengkap
+                ?? $b->periode?->petugas?->nama_lengkap,
             'tanggal_daftar'      => $this->fmt($b->created_at, 'D MMM YYYY · HH:mm'),
             'tanggal_dijadwalkan' => $this->fmt($b->tgl_dijadwalkan, 'D MMM YYYY'),
             'tanggal_dijemput'    => $this->fmt($b->tgl_dijemput, 'D MMM YYYY'),

@@ -162,6 +162,7 @@ class AuthController extends Controller
                         'tanggal_lahir' => $user->tanggal_lahir,
                         'jenis_kelamin' => $user->jenis_kelamin,
                         'alamat' => $user->alamat,
+                        'saldo' => (float) ($user->saldo ?? 0),
                         'foto' => $user->foto ? asset('uploads/' . $user->foto) : null,
                         'barcode_id' => $user->barcode_id,
                         'id_desa' => $user->id_desa,
@@ -192,6 +193,7 @@ class AuthController extends Controller
                         'tanggal_lahir' => $user->tanggal_lahir,
                         'jenis_kelamin' => $user->jenis_kelamin,
                         'alamat' => $user->alamat,
+                        'saldo' => (float) ($user->saldo ?? 0),
                         'foto' => $user->foto ? asset('uploads/' . $user->foto) : null,
                         'barcode_id' => $user->barcode_id,
 
@@ -463,8 +465,16 @@ class AuthController extends Controller
         \Log::info('=== GET SALDO DIPANGGIL ===');
         \Log::info('Query: ' . json_encode($request->query()));
 
-        $userId = $request->query('user_id');
-        $tipe = $request->query('tipe');
+        $userId = $request->query('user_id')
+            ?: $request->query('id_masyarakat')
+            ?: $request->query('id_pns');
+        $tipe = $request->query('tipe') ?: $request->query('tipe_user');
+
+        if (!$tipe && $request->query('id_masyarakat')) {
+            $tipe = 'masyarakat';
+        } elseif (!$tipe && $request->query('id_pns')) {
+            $tipe = 'pns';
+        }
 
         if (!$userId || !$tipe) {
             \Log::error('Parameter tidak lengkap');

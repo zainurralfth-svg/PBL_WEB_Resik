@@ -15,7 +15,7 @@ use Illuminate\Validation\Rule;
  */
 class B3JenisController extends Controller
 {
-    private const SATUAN = ['Kg', 'Lt', 'Pcs', 'Pack', 'Lusin'];
+    private const SATUAN = ['Kg', 'Lt'];
 
     public function index()
     {

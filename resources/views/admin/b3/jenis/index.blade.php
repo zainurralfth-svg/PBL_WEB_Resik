@@ -43,13 +43,6 @@
 
         <div class="green-divider"></div>
 
-        @if (session('success'))
-            <div class="b3j-alert b3j-alert--ok" role="status">{{ session('success') }}</div>
-        @endif
-        @if (session('error'))
-            <div class="b3j-alert b3j-alert--err" role="alert">{{ session('error') }}</div>
-        @endif
-
         <div class="b3j-info">
             <i class="fas fa-info-circle"></i>
             <div>
@@ -190,4 +183,5 @@
             modal.addEventListener('click', function (e) { if (e.target === modal) tutup(); });
         })();
     </script>
+    @include('admin.b3.partials.success-modal')
 @endpush

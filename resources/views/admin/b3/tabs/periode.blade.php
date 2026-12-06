@@ -68,6 +68,10 @@
     .b3-pill--ditutup{background:#fbeeb0;border:1px solid #b8a64a}
     .b3-pill--selesai{background:#e0e0e0;border:1px solid #888}
     .b3-pill{min-width:84px}
+    .b3-filter{display:inline-flex;gap:4px;padding:4px;margin-bottom:12px;background:#f1f3f5;border-radius:999px}
+    .b3-filter__btn{padding:6px 20px;font-size:.8rem;font-weight:600;color:#555;text-decoration:none;border-radius:999px;transition:background .15s,color .15s}
+    .b3-filter__btn:hover{color:#14532d}
+    .b3-filter__btn.is-active{background:#139a24;color:#fff;box-shadow:0 1px 3px rgba(0,0,0,.15)}
     .b3-ubah{padding:3px 12px;font-size:.72rem;cursor:pointer;background:#fff;border:1px solid #555;border-radius:6px}
 </style>
 @endpush
@@ -85,6 +89,12 @@
 
 <div class="b3-tablewrap">
     <table class="b3-table b3-table--periode">
+        <div class="b3-filter">
+        <a href="{{ route('admin.b3.periode.index', array_merge(request()->except('tampil'), ['tampil' => 'berjalan'])) }}"
+           class="b3-filter__btn {{ ($filter ?? 'berjalan') === 'berjalan' ? 'is-active' : '' }}">Berjalan</a>
+        <a href="{{ route('admin.b3.periode.index', array_merge(request()->except('tampil'), ['tampil' => 'selesai'])) }}"
+           class="b3-filter__btn {{ ($filter ?? 'berjalan') === 'selesai' ? 'is-active' : '' }}">Selesai</a>
+    </div>
         <thead>
             <tr>
                 <th>Wilayah (rute desa)</th>

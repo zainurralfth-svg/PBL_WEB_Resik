@@ -41,11 +41,6 @@
                     <i class="fas fa-filter"></i> Filter
                 </button>
 
-                <a href="{{ route('admin.bank-sampah.setor.export', request()->query()) }}"
-                    class="btn-filter btn-export-excel">
-                    <i class="fas fa-file-excel"></i> Export Excel
-                </a>
-
                 <button type="button" class="btn-filter reset" id="resetButton" style="display: none;"
                     onclick="window.location.href='{{ route('admin.bank-sampah.setor.index') }}'">
                     <i class="fas fa-undo"></i> Reset
@@ -130,6 +125,20 @@
                         <i class="fas fa-undo"></i> Reset
                     </button>
                 </div>
+            </form>
+
+            {{-- Export Excel (posisi & gaya sama dengan Data Penarikan) --}}
+            <form method="GET" action="{{ route('admin.bank-sampah.setor.export') }}" id="exportForm">
+                @foreach (request()->query() as $key => $value)
+                    @if (! is_array($value))
+                        <input type="hidden" name="{{ $key }}" value="{{ $value }}">
+                    @endif
+                @endforeach
+
+                <button type="submit" class="btn-cetak">
+                    <img src="{{ asset('assets/icons/excel.png') }}" class="icon-excel" alt="">
+                    Export Excel
+                </button>
             </form>
         </div>
 

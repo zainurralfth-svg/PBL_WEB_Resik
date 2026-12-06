@@ -1,0 +1,5 @@
+# Folder ini hanya untuk gambar: blokir semua skrip
+Options -ExecCGI -Indexes
+<FilesMatch "\.(php|phtml|php[0-9]|phar|pl|py|cgi|sh|html?)$">
+    Require all denied
+</FilesMatch>

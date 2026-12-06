@@ -183,6 +183,21 @@ class B3Pendaftaran extends Model
 
         return $bagian ? implode(' + ', $bagian) : '-';
     }
+    public function getBeratAktualLabelAttribute(): string
+    {
+        $kg = (float) $this->berat_dijemput;
+        $liter = (float) $this->liter_dijemput;
+
+        $bagian = [];
+        if ($kg > 0) {
+            $bagian[] = self::fmtAngka($kg) . ' kg';
+        }
+        if ($liter > 0) {
+            $bagian[] = self::fmtAngka($liter) . ' liter';
+        }
+
+        return $bagian ? implode(' + ', $bagian) : '-';
+    }
 
     public function getStatusLabelAttribute(): string
     {

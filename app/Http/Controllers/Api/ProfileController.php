@@ -10,6 +10,57 @@ use Illuminate\Support\Facades\Validator;
 
 class ProfileController extends Controller
 {
+    public function show(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'user_id' => 'nullable|integer',
+            'id_masyarakat' => 'nullable|integer',
+            'id_pns' => 'nullable|integer',
+            'tipe' => 'nullable|in:masyarakat,pns',
+            'tipe_user' => 'nullable|in:masyarakat,pns',
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json([
+                'status' => 'error',
+                'message' => $validator->errors()->first(),
+                'errors' => $validator->errors()
+            ], 422);
+        }
+
+        $userId = $request->input('user_id')
+            ?: $request->input('id_masyarakat')
+            ?: $request->input('id_pns');
+        $tipe = $request->input('tipe') ?: $request->input('tipe_user');
+
+        if (!$tipe && $request->input('id_masyarakat')) {
+            $tipe = 'masyarakat';
+        } elseif (!$tipe && $request->input('id_pns')) {
+            $tipe = 'pns';
+        }
+
+        if (!$userId || !$tipe) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Parameter user_id dan tipe wajib diisi'
+            ], 422);
+        }
+
+        $user = $this->findUser($tipe, $userId);
+
+        if (!$user) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'User tidak ditemukan'
+            ], 404);
+        }
+
+        return response()->json([
+            'status' => 'success',
+            'data' => $this->profileData($user, $tipe)
+        ]);
+    }
+
     public function update(Request $request)
     {
         \Log::info('=== PROFILE UPDATE DIPANGGIL ===');
@@ -44,17 +95,7 @@ class ProfileController extends Controller
             $tipe = $request->tipe;
 
             // ✅ Cari user berdasarkan tipe
-            if ($tipe === 'masyarakat') {
-
-                $user = Masyarakat::with('desa.kecamatan')
-                    ->where('id_masyarakat', $userId)
-                    ->first();
-            } else {
-
-                $user = Pns::with('dinas')
-                    ->where('id_pns', $userId)
-                    ->first();
-            }
+            $user = $this->findUser($tipe, $userId);
 
             if (!$user) {
                 return response()->json([
@@ -127,36 +168,7 @@ class ProfileController extends Controller
             return response()->json([
                 'status' => 'success',
                 'message' => 'Profil berhasil diupdate',
-                'data' => [
-                    'id_masyarakat' => $user->id_masyarakat ?? null,
-                    'id_pns' => $user->id_pns ?? null,
-                    'nama' => $user->nama,
-                    'email' => $user->email ?? '',
-                    'no_telepon' => $user->no_telepon,
-                    'tanggal_lahir' => $user->tanggal_lahir,
-                    'jenis_kelamin' => $user->jenis_kelamin,
-                    'alamat' => $user->alamat,
-
-                    'id_desa' => $user->id_desa ?? null,
-                    'id_dinas' => $user->id_dinas ?? null,
-
-                    'nama_desa' => $tipe == 'masyarakat'
-                        ? optional($user->desa)->nama_desa
-                        : null,
-
-                    'nama_kecamatan' => $tipe == 'masyarakat'
-                        ? optional(optional($user->desa)->kecamatan)->nama_kecamatan
-                        : null,
-
-                    'nama_dinas' => $tipe == 'pns'
-                        ? optional($user->dinas)->nama_dinas
-                        : null,
-
-                    // ✅ PASTIKAN TIDAK DOBEL:
-                    'foto' => $user->foto ? asset('uploads/' . $user->foto) : null,
-
-                    'tipe' => $tipe,
-                ]
+                'data' => $this->profileData($user, $tipe)
             ], 200);
         } catch (\Exception $e) {
             \Log::error('Profile Update Error: ' . $e->getMessage());
@@ -167,5 +179,46 @@ class ProfileController extends Controller
                 'message' => 'Server error: ' . $e->getMessage()
             ], 500);
         }
+    }
+
+    private function findUser(string $tipe, $userId)
+    {
+        if ($tipe === 'masyarakat') {
+            return Masyarakat::with('desa.kecamatan')
+                ->where('id_masyarakat', $userId)
+                ->first();
+        }
+
+        return Pns::with(['dinas', 'desa.kecamatan'])
+            ->where('id_pns', $userId)
+            ->first();
+    }
+
+    private function profileData($user, string $tipe): array
+    {
+        return [
+            'id_masyarakat' => $user->id_masyarakat ?? null,
+            'id_pns' => $user->id_pns ?? null,
+            'nama' => $user->nama,
+            'email' => $user->email ?? '',
+            'no_telepon' => $user->no_telepon,
+            'tanggal_lahir' => $user->tanggal_lahir,
+            'jenis_kelamin' => $user->jenis_kelamin,
+            'alamat' => $user->alamat,
+            'saldo' => (float) ($user->saldo ?? 0),
+            'id_desa' => $user->id_desa ?? null,
+            'id_dinas' => $user->id_dinas ?? null,
+            'nama_desa' => $tipe === 'masyarakat'
+                ? optional($user->desa)->nama_desa
+                : null,
+            'nama_kecamatan' => $tipe === 'masyarakat'
+                ? optional(optional($user->desa)->kecamatan)->nama_kecamatan
+                : null,
+            'nama_dinas' => $tipe === 'pns'
+                ? optional($user->dinas)->nama_dinas
+                : null,
+            'foto' => $user->foto ? asset('uploads/' . $user->foto) : null,
+            'tipe' => $tipe,
+        ];
     }
 }
