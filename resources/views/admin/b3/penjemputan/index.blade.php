@@ -57,8 +57,8 @@
                 @endforeach
             </select>
 
-            <a href="{{ route('admin.b3.penjemputan.export', request()->query()) }}"
-               style="margin-left:auto;padding:8px 16px;background:#4FA574;color:#fff;border-radius:10px;text-decoration:none;font-size:13px;font-weight:600">
+            <a href="{{ route('admin.b3.penjemputan.export', request()->query()) }}" class="b3-export">
+                <img src="{{ asset('assets/icons/excel.png') }}" alt="">
                 Export Excel
             </a>
         </form>

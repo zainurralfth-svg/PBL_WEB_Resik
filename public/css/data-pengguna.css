@@ -121,29 +121,27 @@
 }
 
 .btn-export {
-    background: var(--primary-green);
+    background: #2e8b57;
     color: white;
-    padding: 10px 20px;
-    border-radius: 8px;
+    padding: 8px 16px;
+    border-radius: 6px;
     text-decoration: none;
-    font-size: 14px;
-    font-weight: 600;
+    font-size: 13.3333px;
+    font-weight: 500;
     display: inline-flex;
     align-items: center;
     gap: 8px;
-    transition: var(--transition);
+    transition: background 0.3s ease;
 }
 
 .btn-export img {
-    width: 20px;
-    height: 20px;
+    width: 25px;
+    height: 25px;
     object-fit: contain;
 }
 
 .btn-export:hover {
-    background: var(--dark-green);
-    transform: translateY(-2px);
-    box-shadow: 0 4px 12px rgba(46, 139, 87, 0.3);
+    background: #257046;
 }
 
 /* ===== FILTER BUTTONS ===== */
