@@ -78,6 +78,37 @@ class B3PickupCompletionTest extends TestCase
             ->assertJsonPath('data.rincian_saldo', null);
     }
 
+    public function test_detail_returns_petugas_assigned_to_the_period(): void
+    {
+        DB::table('petugas')->insert([
+            'id_petugas' => 7,
+            'nama_lengkap' => 'Petugas Uji',
+            'level' => 'petugas_dlh',
+        ]);
+        $masyarakatId = DB::table('masyarakat')->insertGetId([
+            'nama' => 'Warga Uji',
+            'alamat' => 'Alamat Uji',
+        ], 'id_masyarakat');
+        $periodeId = DB::table('b3_periode')->insertGetId([
+            'tgl_buka' => now()->subDays(5)->toDateString(),
+            'tgl_tutup' => now()->addDays(2)->toDateString(),
+            'tgl_jemput' => now()->addDays(3)->toDateString(),
+            'id_petugas' => 7,
+            'selesai_at' => null,
+        ], 'id_periode');
+        $pendaftaranId = DB::table('b3_pendaftarans')->insertGetId([
+            'id_periode' => $periodeId,
+            'id_masyarakat' => $masyarakatId,
+            'status' => 'dijadwalkan',
+            'id_petugas' => null,
+        ]);
+
+        $this->getJson("/api/b3/{$pendaftaranId}")
+            ->assertOk()
+            ->assertJsonPath('data.status', 'dijadwalkan')
+            ->assertJsonPath('data.petugas', 'Petugas Uji');
+    }
+
     public function test_marking_b3_not_at_location_stores_evidence_photo(): void
     {
         $desaId = DB::table('desa')->insertGetId(['nama_desa' => 'Desa Uji'], 'id_desa');
