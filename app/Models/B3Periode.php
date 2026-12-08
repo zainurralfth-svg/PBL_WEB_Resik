@@ -72,9 +72,19 @@ class B3Periode extends Model
         return 'Ditutup';
     }
 
-    public function bisaDijemput(): bool
-    {
-        // 'Ditutup' = hari ini sudah lewat tgl_tutup dan periode belum selesai
-        return $this->status === 'Ditutup';
-    }
+/** Tanggal paling awal petugas boleh menjemput: tgl_jemput (kalau ada dan >= tgl_tutup), selain itu tgl_tutup. */
+public function tglMulaiJemput(): Carbon
+{
+    $tutup = $this->tgl_tutup->copy();
+
+    return ($this->tgl_jemput && $this->tgl_jemput->gt($tutup))
+        ? $this->tgl_jemput->copy()
+        : $tutup;
+}
+
+public function bisaDijemput(): bool
+{
+    return $this->status === 'Ditutup'
+        && Carbon::today()->gte($this->tglMulaiJemput());
+}
 }

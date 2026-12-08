@@ -115,7 +115,7 @@ class B3PetugasController extends Controller
             'liter_dijemput'     => $t->liter_dijemput !== null ? (float) $t->liter_dijemput : null,
             'catatan_verifikasi' => $t->catatan_verifikasi,
             'bisa_dijemput'      => (bool) $t->periode?->bisaDijemput(),
-            'mulai_jemput'       => $t->periode?->tgl_tutup?->copy()->addDay()->format('d-m-Y'),
+            'mulai_jemput'       => $t->periode?->tglMulaiJemput()->format('d-m-Y'),
             'foto_bukti'         => $t->foto_bukti,
             'tgl_dijemput'       => $t->tgl_dijemput?->toIso8601String(),
             'alasan_tidak_ada'   => $t->alasan_tidak_ada,
@@ -217,19 +217,12 @@ class B3PetugasController extends Controller
                 'total_warga' => $tugas->count(),
                 'total_berat' => round((float) $tugas->sum('est_berat'), 1),
                 'dijemput'    => $tugas->whereIn('status', self::SUDAH_DITANGANI)->count(),
-                'bisa_dijemput' => $tugas->contains(fn ($t) => (bool) $t->periode?->bisaDijemput()),
-                'mulai_jemput'  => $tugas->map(fn ($t) => $t->periode?->tgl_tutup?->copy()->addDay())
-                    ->filter()
-                    ->min()
-                    ?->format('d-m-Y'),
-                'jadwal_jemput' => $tugas->map(fn ($t) => $t->periode?->tgl_jemput?->toDateString())->filter()->min(),
-                // true jika minimal satu periode di rute ini sudah ditutup
-                'bisa_dijemput' => $tugas->contains(fn ($t) => (bool) $t->periode?->bisaDijemput()),
-                // sehari setelah tanggal tutup paling awal
-                'mulai_jemput'  => $tugas->map(fn ($t) => $t->periode?->tgl_tutup?->copy()->addDay())
-                    ->filter()
-                    ->min()
-                    ?->format('d-m-Y'),
+               'bisa_dijemput' => $tugas->contains(fn ($t) => (bool) $t->periode?->bisaDijemput()),
+'mulai_jemput'  => $tugas->map(fn ($t) => $t->periode?->tglMulaiJemput())
+    ->filter()
+    ->min()
+    ?->format('d-m-Y'),
+'jadwal_jemput' => $tugas->map(fn ($t) => $t->periode?->tgl_jemput?->toDateString())->filter()->min(),
                 'list_desa'   => $listDesa,
             ],
         ], 200);
@@ -306,8 +299,8 @@ class B3PetugasController extends Controller
                 return ['kode' => 404, 'pesan' => 'Data penjemputan tidak ditemukan.'];
             }
 
-            if (! $p->periode->bisaDijemput()) {
-                $mulai = $p->periode->tgl_tutup->copy()->addDay()->format('d-m-Y');
+if (! $p->periode->bisaDijemput()) {
+    $mulai = $p->periode->tglMulaiJemput()->format('d-m-Y');
 
                 return [
                     'kode'  => 409,
