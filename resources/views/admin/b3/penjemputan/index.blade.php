@@ -96,7 +96,7 @@
                             <td>{{ $row->desa->nama_desa ?? '-' }}</td>
                             <td>{{ $row->items->pluck('jenis_b3')->implode(', ') ?: '-' }}</td>
                             <td>{{ $row->est_berat_label }}</td>
-                            <td>{{ $row->items_dibawa_petugas_text }}</td>
+                            <td>{{ $row->berat_aktual_label }}</td>
                             <td><span class="b3-pill b3-pill--{{ $row->status }}">{{ $row->status_label }}</span></td>
                             <td>{{ $row->petugas->nama_lengkap ?? $row->periode?->petugas?->nama_lengkap ?? '-' }}</td>
                         </tr>

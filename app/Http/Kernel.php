@@ -69,5 +69,6 @@ class Kernel extends HttpKernel
         // TAMBAH 2 BARIS INI:
         'role' => \App\Http\Middleware\CheckRole::class,
         'subadmin' => \App\Http\Middleware\SubAdminAccess::class,
+        'petugas.banksampah' => \App\Http\Middleware\PetugasBankSampah::class,
     ];
 }
