@@ -55,3 +55,17 @@
 .b3-export{margin-left:auto;display:inline-flex;align-items:center;gap:8px;padding:8px 16px;background:#2e8b57;color:#fff;border-radius:6px;text-decoration:none;font-size:13.3333px;font-weight:500;transition:background .3s ease}
 .b3-export img{width:25px;height:25px}
 .b3-export:hover{background:#257046;color:#fff}
+
+/* Data Penjemputan: tabel 8 kolom (Nama, Foto, Desa, B3, Est. berat, Aktual, Status, Petugas) */
+.b3-table--penjemputan{min-width:1180px}
+.b3-table--penjemputan th:nth-child(1){width:13%}
+.b3-table--penjemputan th:nth-child(2){width:9%}
+.b3-table--penjemputan th:nth-child(3){width:11%}
+.b3-table--penjemputan th:nth-child(4){width:17%}
+.b3-table--penjemputan th:nth-child(5){width:10%}
+.b3-table--penjemputan th:nth-child(6){width:15%}
+.b3-table--penjemputan th:nth-child(7){width:13%}
+.b3-table--penjemputan th:nth-child(8){width:12%}
+.b3-table--penjemputan th:nth-child(5),.b3-table--penjemputan td:nth-child(5){text-align:center}
+.b3-table--penjemputan td{padding-top:8px;padding-bottom:8px;word-break:break-word}
+.b3-table--penjemputan .b3-pill{min-width:0;white-space:normal;line-height:1.3}

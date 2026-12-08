@@ -65,7 +65,7 @@
 
         {{-- Tabel --}}
         <div class="b3-tablewrap">
-            <table class="b3-table">
+            <table class="b3-table b3-table--penjemputan">
                 <thead>
                     <tr>
                         <th>Nama</th>
@@ -104,8 +104,6 @@
                         <tr>
                             <td colspan="8" class="b3-kosong">
                                 Belum ada data penjemputan B3 @if (request('desa_id') || request('periode_id') || request('q')) dengan filter ini @endif.
-                            </td>
-                                                        Belum ada data penjemputan B3 @if (request('desa_id') || request('periode_id') || request('q')) dengan filter ini @endif.
                             </td>
                         </tr>
                     @endforelse
