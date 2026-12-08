@@ -169,6 +169,7 @@ class AuthController extends Controller
                         'nama_desa' => optional($user->desa)->nama_desa,
                         'nama_kecamatan' => optional(optional($user->desa)->kecamatan)->nama_kecamatan,
                     ],
+                    'token' => $user->createToken('mobile')->plainTextToken,
                     'redirect' => '/home-user'
                 ],
                 'message' => 'Login berhasil'
@@ -206,6 +207,7 @@ class AuthController extends Controller
                         'nama_desa' => optional($user->desa)->nama_desa,
                         'nama_kecamatan' => optional(optional($user->desa)->kecamatan)->nama_kecamatan,
                     ],
+                    'token' => $user->createToken('mobile')->plainTextToken,
                     'redirect' => '/home-user'
                 ],
                 'message' => 'Login berhasil'
@@ -500,7 +502,7 @@ class AuthController extends Controller
                 ], 404);
             }
 
-            // ✅ FIX: Hitung total_setoran HANYA yang sudah dikonfirmasi
+            // Only include transactions already processed as complete.
             $totalSetoran = \App\Models\TransaksiSetor::where(function ($query) use ($tipe, $userId) {
                 if ($tipe === 'masyarakat') {
                     $query->where('id_masyarakat', $userId);
@@ -508,7 +510,7 @@ class AuthController extends Controller
                     $query->where('id_pns', $userId);
                 }
             })
-                ->whereNotNull('tanggal_koreksi')      // ✅ Hanya yang sudah dikonfirmasi
+                ->whereNotNull('tanggal_koreksi')      // Hanya transaksi yang sudah selesai diproses
                 ->where('status_transaksi', '!=', 'dibatalkan')  // ✅ Kecuali yang dibatalkan
                 ->sum('berat');
 

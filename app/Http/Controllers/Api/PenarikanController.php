@@ -35,6 +35,18 @@ class PenarikanController extends Controller
             ], 422);
         }
 
+        $hasMasyarakatId = $request->filled('id_masyarakat');
+        $hasPnsId = $request->filled('id_pns');
+        if (
+            ($request->tipe_user === 'masyarakat' && (!$hasMasyarakatId || $hasPnsId)) ||
+            ($request->tipe_user === 'pns' && (!$hasPnsId || $hasMasyarakatId))
+        ) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'ID pengguna tidak sesuai dengan tipe akun'
+            ], 422);
+        }
+
         try {
             DB::beginTransaction();
 
@@ -43,34 +55,40 @@ class PenarikanController extends Controller
                 : $request->id_pns;
 
             if ($request->tipe_user === 'masyarakat') {
-
                 $user = \App\Models\Masyarakat::with('desa')
+                    ->lockForUpdate()
                     ->find($request->id_masyarakat);
             } else {
-
                 $user = \App\Models\Pns::with('dinas')
+                    ->lockForUpdate()
                     ->find($request->id_pns);
             }
 
             if (!$user) {
+                DB::rollBack();
                 return response()->json([
                     'status' => 'error',
                     'message' => 'User tidak ditemukan'
                 ], 404);
             }
 
-            if ($user->saldo < $request->jumlah_uang) {
+            $ownerColumn = $request->tipe_user === 'masyarakat'
+                ? 'id_masyarakat'
+                : 'id_pns';
+            $pendingAmount = Penarikan::where($ownerColumn, $userId)
+                ->where('status', 'diproses')
+                ->where('saldo_dipotong', false)
+                ->sum('jumlah_uang');
+            $saldoTersedia = (float) $user->saldo - (float) $pendingAmount;
+
+            if ($saldoTersedia < (float) $request->jumlah_uang) {
+                DB::rollBack();
                 return response()->json([
                     'status' => 'error',
-                    'message' => 'Saldo tidak mencukupi'
+                    'message' => 'Saldo tidak mencukupi setelah memperhitungkan pengajuan penarikan yang masih diproses'
                 ], 422);
             }
 
-            // Kurangi saldo
-            $user->saldo -= $request->jumlah_uang;
-            $user->save();
-
-            // ✅ Simpan dengan status yang sesuai ENUM database
             $penarikan = Penarikan::create([
                 'id_masyarakat' => $request->tipe_user === 'masyarakat' ? $userId : null,
                 'id_pns' => $request->tipe_user === 'pns' ? $userId : null,
@@ -85,6 +103,7 @@ class PenarikanController extends Controller
                 'alasan_penolakan' => null,
                 'updated_by' => null,
                 'tanggal_disetujui' => null,
+                'saldo_dipotong' => false,
             ]);
 
             $notification = new NotificationService();
@@ -115,8 +134,11 @@ class PenarikanController extends Controller
 
             return response()->json([
                 'status' => 'success',
-                'message' => 'Pengajuan penarikan berhasil diajukan',
-                'data' => ['id' => $penarikan->id_penarikan]
+                'message' => 'Pengajuan berhasil dan menunggu persetujuan admin. Saldo baru dipotong setelah disetujui.',
+                'data' => [
+                    'id' => $penarikan->id_penarikan,
+                    'status' => $penarikan->status,
+                ]
             ], 200);
         } catch (\Exception $e) {
             DB::rollBack();
