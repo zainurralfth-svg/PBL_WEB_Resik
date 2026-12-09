@@ -268,22 +268,6 @@ class PenarikanController extends Controller
         );
 
         $statusBaru = $request->status;
-        $statusLama = $penarikan->status;
-
-        // Penarikan yang sudah ditolak saldonya sudah dikembalikan; jangan diproses lagi (mencegah saldo dobel)
-        if ($statusLama === 'ditolak') {
-            return response()->json([
-                'success' => false,
-                'message' => 'Penarikan sudah ditolak dan tidak bisa diubah'
-            ], 422);
-        }
-
-        if ($statusLama === 'berhasil') {
-            return response()->json([
-                'success' => false,
-                'message' => 'Penarikan sudah disetujui dan tidak bisa diubah'
-            ], 422);
-        }
 
         if ($statusBaru === 'ditolak' && empty($request->alasan_penolakan)) {
             return response()->json([
@@ -292,31 +276,115 @@ class PenarikanController extends Controller
             ], 422);
         }
 
-        DB::beginTransaction();
         try {
-            if ($statusBaru === 'ditolak') {
-                if ($penarikan->id_masyarakat) {
-                    Masyarakat::where('id_masyarakat', $penarikan->id_masyarakat)
-                        ->increment('saldo', $penarikan->jumlah_uang);
-                } else {
-                    Pns::where('id_pns', $penarikan->id_pns)
-                        ->increment('saldo', $penarikan->jumlah_uang);
+            $result = DB::transaction(function () use ($id, $statusBaru, $request) {
+                $penarikan = Penarikan::where('id_penarikan', $id)
+                    ->lockForUpdate()
+                    ->firstOrFail();
+
+                if ($penarikan->status === 'ditolak') {
+                    return [
+                        'success' => false,
+                        'message' => 'Penarikan sudah ditolak dan tidak bisa diubah',
+                        'code' => 422,
+                    ];
                 }
-                $message = '❌ Penarikan ditolak. Saldo Rp ' . number_format($penarikan->jumlah_uang, 0, ',', '.') . ' dikembalikan.';
-            } elseif ($statusBaru === 'berhasil') {
-                $message = '✅ Penarikan disetujui. Silakan transfer ke rekening anggota.';
-            } else {
+
+                if ($penarikan->status === 'berhasil') {
+                    return [
+                        'success' => false,
+                        'message' => 'Penarikan sudah disetujui dan tidak bisa diubah',
+                        'code' => 422,
+                    ];
+                }
+
                 $message = '🔄 Status diupdate.';
+
+                if ($statusBaru === 'berhasil' && !$penarikan->saldo_dipotong) {
+                    if ($penarikan->id_masyarakat) {
+                        $model = Masyarakat::class;
+                        $ownerColumn = 'id_masyarakat';
+                        $ownerId = $penarikan->id_masyarakat;
+                    } elseif ($penarikan->id_pns) {
+                        $model = Pns::class;
+                        $ownerColumn = 'id_pns';
+                        $ownerId = $penarikan->id_pns;
+                    } else {
+                        return [
+                            'success' => false,
+                            'message' => 'Pemilik penarikan tidak ditemukan',
+                            'code' => 422,
+                        ];
+                    }
+
+                    $user = $model::where($ownerColumn, $ownerId)
+                        ->lockForUpdate()
+                        ->first();
+
+                    if (!$user) {
+                        return [
+                            'success' => false,
+                            'message' => 'Pengguna penarikan tidak ditemukan',
+                            'code' => 404,
+                        ];
+                    }
+
+                    $pendingAmount = Penarikan::where($ownerColumn, $ownerId)
+                        ->where('status', 'diproses')
+                        ->where('saldo_dipotong', false)
+                        ->where('id_penarikan', '!=', $penarikan->id_penarikan)
+                        ->sum('jumlah_uang');
+                    $saldoTersedia = (float) $user->saldo - (float) $pendingAmount;
+
+                    if ($saldoTersedia < (float) $penarikan->jumlah_uang) {
+                        return [
+                            'success' => false,
+                            'message' => 'Saldo tidak mencukupi untuk menyetujui penarikan ini',
+                            'code' => 422,
+                        ];
+                    }
+
+                    $user->decrement('saldo', $penarikan->jumlah_uang);
+                    $penarikan->saldo_dipotong = true;
+                    $message = '✅ Penarikan disetujui dan saldo telah dipotong. Silakan transfer ke rekening anggota.';
+                } elseif ($statusBaru === 'ditolak') {
+                    if ($penarikan->saldo_dipotong) {
+                        if ($penarikan->id_masyarakat) {
+                            Masyarakat::where('id_masyarakat', $penarikan->id_masyarakat)
+                                ->increment('saldo', $penarikan->jumlah_uang);
+                        } elseif ($penarikan->id_pns) {
+                            Pns::where('id_pns', $penarikan->id_pns)
+                                ->increment('saldo', $penarikan->jumlah_uang);
+                        }
+                        $penarikan->saldo_dipotong = false;
+                        $message = '❌ Penarikan ditolak. Saldo yang sebelumnya dipotong telah dikembalikan.';
+                    } else {
+                        $message = '❌ Penarikan ditolak. Saldo tidak berubah.';
+                    }
+                }
+
+                $penarikan->status = $statusBaru;
+                $penarikan->alasan_penolakan = $request->alasan_penolakan;
+                $penarikan->updated_by = Auth::id();
+                $penarikan->tanggal_disetujui = now();
+                $penarikan->save();
+
+                return [
+                    'success' => true,
+                    'message' => $message,
+                    'status_baru' => $statusBaru,
+                    'penarikan' => $penarikan,
+                ];
+            });
+
+            if (!$result['success']) {
+                return response()->json([
+                    'success' => false,
+                    'message' => $result['message'],
+                ], $result['code']);
             }
 
-            $penarikan->update([
-                'status' => $statusBaru,
-                'alasan_penolakan' => $request->alasan_penolakan,
-                'updated_by' => Auth::id(),
-                'tanggal_disetujui' => now(),
-            ]);
-
-            DB::commit();
+            $penarikan = $result['penarikan'];
 
             $user = $penarikan->masyarakat ?? $penarikan->pns;
 
@@ -336,11 +404,14 @@ class PenarikanController extends Controller
 
             return response()->json([
                 'success' => true,
-                'message' => $message,
-                'status_baru' => $statusBaru
+                'message' => $result['message'],
+                'status_baru' => $result['status_baru']
             ]);
         } catch (\Exception $e) {
-            DB::rollBack();
+            Log::error('Gagal update status penarikan', [
+                'id_penarikan' => $id,
+                'error' => $e->getMessage(),
+            ]);
             return response()->json([
                 'success' => false,
                 'message' => 'Gagal update status: ' . $e->getMessage()

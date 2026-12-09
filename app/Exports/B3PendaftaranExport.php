@@ -30,7 +30,7 @@ class B3PendaftaranExport implements FromCollection, WithHeadings, WithStyles, S
             $r->desa->nama_desa ?? '-',
             $r->items->pluck('jenis_b3')->implode(', ') ?: '-',
             $r->est_berat_label,
-            $r->items_dibawa_petugas_text,
+            $r->berat_aktual_label,
             $r->status_label,
             $r->petugas->nama_lengkap ?? $r->periode?->petugas?->nama_lengkap ?? '-',
             optional($r->created_at)->format('d-m-Y H:i'),

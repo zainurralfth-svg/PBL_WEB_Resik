@@ -65,7 +65,7 @@
 
         {{-- Tabel --}}
         <div class="b3-tablewrap">
-            <table class="b3-table">
+            <table class="b3-table b3-table--penjemputan">
                 <thead>
                     <tr>
                         <th>Nama</th>
@@ -96,7 +96,7 @@
                             <td>{{ $row->desa->nama_desa ?? '-' }}</td>
                             <td>{{ $row->items->pluck('jenis_b3')->implode(', ') ?: '-' }}</td>
                             <td>{{ $row->est_berat_label }}</td>
-                            <td>{{ $row->items_dibawa_petugas_text }}</td>
+                            <td>{{ $row->berat_aktual_label }}</td>
                             <td><span class="b3-pill b3-pill--{{ $row->status }}">{{ $row->status_label }}</span></td>
                             <td>{{ $row->petugas->nama_lengkap ?? $row->periode?->petugas?->nama_lengkap ?? '-' }}</td>
                         </tr>
@@ -104,8 +104,6 @@
                         <tr>
                             <td colspan="8" class="b3-kosong">
                                 Belum ada data penjemputan B3 @if (request('desa_id') || request('periode_id') || request('q')) dengan filter ini @endif.
-                            </td>
-                                                        Belum ada data penjemputan B3 @if (request('desa_id') || request('periode_id') || request('q')) dengan filter ini @endif.
                             </td>
                         </tr>
                     @endforelse

@@ -29,10 +29,12 @@ class Penarikan extends Model
         'tanggal_penarikan',
         'updated_by',
         'tanggal_disetujui',
+        'saldo_dipotong',
     ];
 
     protected $casts = [
         'jumlah_uang' => 'decimal:2',
+        'saldo_dipotong' => 'boolean',
         'tanggal_penarikan' => 'datetime',
         'tanggal_disetujui' => 'datetime',
     ];

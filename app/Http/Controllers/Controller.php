@@ -35,7 +35,8 @@ class Controller extends BaseController
             return $path;
         }
         $path = preg_replace('#^(storage|uploads)/#', '', ltrim($path, '/'));
+        $encodedPath = implode('/', array_map('rawurlencode', explode('/', $path)));
 
-        return asset('uploads/' . $path);
+        return url('/api/media/' . $encodedPath);
     }
 }

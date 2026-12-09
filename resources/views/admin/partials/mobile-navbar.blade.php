@@ -116,6 +116,43 @@
                 </ul>
             </li>
 
+            {{-- B3: khusus super admin (sama seperti sidebar desktop) --}}
+            @if(!$isSubAdmin)
+                <li class="mobile-menu-item">
+                    <a href="javascript:void(0)" class="mobile-menu-link" data-submenu="b3">
+                        <i class="fas fa-biohazard"></i>
+                        <span>B3</span>
+                        <i class="fas fa-chevron-right mobile-submenu-toggle {{ request()->routeIs('admin.b3.*') ? 'rotate' : '' }}"></i>
+                    </a>
+                    <ul class="mobile-submenu {{ request()->routeIs('admin.b3.*') ? 'show' : '' }}">
+                        <li class="mobile-menu-item">
+                            <a href="{{ route('admin.b3.periode.index') }}" class="mobile-menu-link">
+                                <i class="fas fa-calendar-alt"></i>
+                                <span>Periode</span>
+                            </a>
+                        </li>
+                        <li class="mobile-menu-item">
+                            <a href="{{ route('admin.b3.pendaftaran.index') }}" class="mobile-menu-link">
+                                <i class="fas fa-clipboard-list"></i>
+                                <span>Pendaftaran</span>
+                            </a>
+                        </li>
+                        <li class="mobile-menu-item">
+                            <a href="{{ route('admin.b3.penjemputan.index') }}" class="mobile-menu-link">
+                                <i class="fas fa-truck"></i>
+                                <span>Data Penjemputan</span>
+                            </a>
+                        </li>
+                        <li class="mobile-menu-item">
+                            <a href="{{ route('admin.b3.jenis.index') }}" class="mobile-menu-link">
+                                <i class="fas fa-flask"></i>
+                                <span>Jenis B3</span>
+                            </a>
+                        </li>
+                    </ul>
+                </li>
+            @endif
+
             {{-- ✅ MENU HANYA UNTUK SUPER ADMIN --}}
             @if(!$isSubAdmin)
                 {{-- Artikel Edukasi --}}

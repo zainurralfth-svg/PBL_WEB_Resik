@@ -54,14 +54,16 @@
 
                             // Handle foto laporan dari mobile app
                             if ($foto) {
-                                $fotoUrl = asset('uploads/' . ltrim(preg_replace('#^(storage|uploads)/#', '', $foto), '/'));
+                                $fotoUrl = \App\Http\Controllers\Controller::uploadUrl($foto)
+                                    ?? 'https://via.placeholder.com/300x200?text=Tidak+Ada+Foto';
                             } else {
                                 $fotoUrl = 'https://via.placeholder.com/300x200?text=Tidak+Ada+Foto';
                             }
 
                             // Handle foto balasan
                             if ($fotoBalasan) {
-                                $fotoBalasanUrl = asset('uploads/' . ltrim(preg_replace('#^(storage|uploads)/#', '', $fotoBalasan), '/'));
+                                $fotoBalasanUrl = \App\Http\Controllers\Controller::uploadUrl($fotoBalasan)
+                                    ?? '';
                             } else {
                                 $fotoBalasanUrl = '';
                             }

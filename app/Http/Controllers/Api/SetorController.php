@@ -92,7 +92,7 @@ class SetorController extends Controller
 
     /**
      * POST /api/transaksi-setor
-     * Simpan transaksi setor - SALDO TIDAK LANGSUNG MASUK (menunggu konfirmasi)
+     * Simpan transaksi setor dan langsung kredit saldo pengguna.
      */
     public function store(Request $request)
     {
@@ -138,6 +138,13 @@ class SetorController extends Controller
             ], 422);
         }
 
+        if ($request->filled('id_masyarakat') === $request->filled('id_pns')) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Transaksi harus memiliki tepat satu pengguna'
+            ], 422);
+        }
+
         try {
             DB::beginTransaction();
 
@@ -161,8 +168,7 @@ class SetorController extends Controller
             $berat = $request->berat;
             $totalRupiah = $berat * $hargaPerKg;
 
-            // ✅ Simpan transaksi dengan status 'selesai' (default ENUM)
-            // ❌ SALDO TIDAK LANGSUNG INCREMENT DI SINI
+            // Setoran selesai saat dicatat, jadi tidak masuk antrean konfirmasi.
             $transaksi = TransaksiSetor::create([
                 'id_masyarakat' => $request->id_masyarakat,
                 'id_pns' => $request->id_pns,
@@ -173,16 +179,27 @@ class SetorController extends Controller
                 'id_petugas' => $request->id_petugas,
                 'tanggal_transaksi' => $request->tanggal_transaksi ?? now(),
                 'status_transaksi' => 'selesai', // ✅ Default ENUM
+                'tanggal_koreksi' => now(),
             ]);
-            // ❌❌❌ INCREMENT SALDO DIHAPUS DARI SINI ❌❌❌
-            // Saldo hanya akan ditambah saat konfirmasi (confirm/autoConfirm)
+
+            if ($transaksi->id_masyarakat) {
+                Masyarakat::where('id_masyarakat', $transaksi->id_masyarakat)
+                    ->increment('saldo', $transaksi->total_rupiah);
+                Masyarakat::where('id_masyarakat', $transaksi->id_masyarakat)
+                    ->increment('total_setoran', $transaksi->berat);
+            } else {
+                Pns::where('id_pns', $transaksi->id_pns)
+                    ->increment('saldo', $transaksi->total_rupiah);
+                Pns::where('id_pns', $transaksi->id_pns)
+                    ->increment('total_setoran', $transaksi->berat);
+            }
 
             DB::commit();
             Cache::put($cacheKey, true, 30);
 
             return response()->json([
                 'status' => 'success',
-                'message' => 'Transaksi setor berhasil disimpan (menunggu konfirmasi)',
+                'message' => 'Transaksi setor berhasil disimpan dan saldo telah ditambahkan',
                 'data' => [
                     'id_transaksi' => $transaksi->id_transaksi,
                     'jenis_sampah' => $jenisSampah->jenis,
