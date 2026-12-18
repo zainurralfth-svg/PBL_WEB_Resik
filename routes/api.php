@@ -99,7 +99,7 @@ Route::get('/riwayat-setor-admin/{id_petugas}', [RiwayatSetorAdminController::cl
 Route::get('/riwayat-penjemputan-admin/{id_petugas}', [RiwayatPenjemputanController::class, 'index']);
 
 Route::middleware('petugas.banksampah')->group(function () {
-    Route::post('/cari-pengguna', [SetorController::class, 'cariPengguna']);
+    Route::post('/cari-pengguna', [SetorController::class, 'cariPengguna']); //batasan akses petugas//
     Route::get('/setor-need-confirmation/{id_petugas}', [KonfirmasiSetorController::class, 'getNeedConfirmation']);
     Route::get('/jenis-sampah-list', [KonfirmasiSetorController::class, 'getJenisSampah']);
     Route::put('/konfirmasi-setor/{id_transaksi}', [KonfirmasiSetorController::class, 'confirm']);

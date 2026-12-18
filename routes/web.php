@@ -204,7 +204,7 @@ Route::prefix('admin')->name('admin.')->group(function () {
                 ->name('shortcut.tarik');
         });
 
-                   // ── B3: modul sendiri (sejajar Bank Sampah) ──
+                // ── B3: modul sendiri (sejajar Bank Sampah) ──
                 // ── B3: modul sendiri (khusus super admin) ──
         Route::prefix('b3')->name('b3.')->middleware('role:super_admin')->group(function () {
             Route::get('/penjemputan', [B3PendaftaranController::class, 'index'])->name('penjemputan.index');

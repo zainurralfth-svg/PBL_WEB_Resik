@@ -31,7 +31,6 @@ class AuthController extends Controller
             'alamat' => 'nullable|string',
             // WAJIB ADA untuk SEMUA tipe user (Masyarakat & PNS)
             'id_desa' => 'required|exists:desa,id_desa',
-
             'id_dinas' => 'required_if:tipe,pns|nullable|exists:dinas,id_dinas',
         ], [
             'password.min' => 'Kata sandi minimal 8 karakter.',
@@ -82,7 +81,6 @@ class AuthController extends Controller
                 'message' => 'Registrasi masyarakat berhasil'
             ], 201);
         } elseif ($tipe === 'pns') {
-            // Validasi id_dinas wajib untuk PNS
             if (empty($request->id_dinas)) {
                 return response()->json([
                     'status' => 'error',

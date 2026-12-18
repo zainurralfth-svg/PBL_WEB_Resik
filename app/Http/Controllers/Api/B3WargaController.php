@@ -28,7 +28,7 @@ class B3WargaController extends Controller
      *
      * data = null berarti belum ada periode -> mobile menampilkan "Belum ada periode B3".
      */
-    public function periodeAktif(Request $request)
+    public function periodeAktif(Request $request) // ini adalah backend nampilin di id card 
     {
         $idDesa = (int) $request->query('id_desa');
 
@@ -44,10 +44,10 @@ class B3WargaController extends Controller
             ->first();
 
         if (! $periode) {
-            return $this->kirim(null);
+            return $this->kirim(null); // akn nampilin halamn ga ada periode jika id ga sesuai
         }
 
-        return $this->kirim([
+        return $this->kirim([ // ini isi dari dari database dikirim ke mobile dan di tampilkan di id card 
             'id_periode' => $periode->id_periode,
             'kecamatan'  => $periode->desa->pluck('kecamatan.nama_kecamatan')
                 ->filter()->unique()->values()->join(', '),
@@ -151,18 +151,6 @@ class B3WargaController extends Controller
 
         return response()->json(['success' => true, 'status' => 'success', 'data' => $data]);
     }
-        /**
-     * POST /api/b3
-     * Pendaftaran B3 baru. Body JSON:
-     * {
-     *   "id_periode": 3,
-     *   "id_masyarakat": 12,            // atau "id_pns"
-     *   "est_berat": 4,                 // wajib hanya jika ada jenis bersatuan Kg
-     *   "est_liter": 2,                 // wajib hanya jika ada jenis bersatuan Lt
-     *   "items": [ {"jenis_b3": "Baterai bekas"}, {"jenis_b3": "Cat"} ]
-     * }
-     * Jumlah per jenis TIDAK lagi diisi warga; petugas yang mencatat jumlah aktual.
-     */
     public function store(Request $request)
     {
         $v = Validator::make($request->all(), [

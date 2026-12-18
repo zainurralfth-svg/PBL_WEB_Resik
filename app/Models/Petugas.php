@@ -79,7 +79,7 @@ class Petugas extends Authenticatable
         }
         return null;
     }
-
+//batasan petugas//
     public function isBankSampah(): bool
     {
         return strpos((string) $this->level, 'bank_sampah_') === 0

@@ -19,7 +19,7 @@ class PetugasBankSampah
                 ?? $request->query('id_petugas');
             $petugas = $id ? Petugas::find($id) : null;
         }
-
+        //batasan akses petugas dlh//
         if (! $petugas || ! $petugas->isBankSampah()) {
             return response()->json([
                 'status'  => 'error',

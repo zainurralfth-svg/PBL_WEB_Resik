@@ -10,7 +10,7 @@ class JenisSampah extends Model
     protected $primaryKey = 'id_jenis_sampah';
     public $timestamps = false; // Karena di screenshot tidak ada created_at/updated_at
 
-        protected $fillable = [
+    protected $fillable = [
         'jenis',
         'satuan',
         'harga',

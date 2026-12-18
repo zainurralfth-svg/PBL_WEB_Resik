@@ -16,7 +16,6 @@ use Illuminate\Support\Facades\Cache;
 class SetorController extends Controller
 {
     /**
-     * POST /api/cari-pengguna
      * Cari user berdasarkan barcode_id
      */
     public function cariPengguna(Request $request)
