@@ -164,6 +164,21 @@ function showDetail(id) {
                 document.getElementById('detail-alasan').value = data.alasan_penolakan;
             }
 
+            // Bukti transfer yang sudah tersimpan (status berhasil)
+            const buktiTersimpanGroup = document.getElementById('buktiTersimpanGroup');
+            const buktiTersimpanImg = document.getElementById('buktiTersimpanImg');
+            const buktiTersimpanLink = document.getElementById('buktiTersimpanLink');
+            if (buktiTersimpanGroup) {
+                if (data.bukti_transfer_url) {
+                    buktiTersimpanImg.src = data.bukti_transfer_url;
+                    buktiTersimpanLink.href = data.bukti_transfer_url;
+                    buktiTersimpanGroup.style.display = 'block';
+                } else {
+                    buktiTersimpanGroup.style.display = 'none';
+                }
+            }
+
+            resetBuktiInput();
             toggleStatusInfo();
 
             // Show modal
@@ -184,6 +199,44 @@ function closeModal() {
         modal.classList.remove('active');
     }
     currentId = null;
+    resetBuktiInput();
+}
+
+// ================= BUKTI TRANSFER =================
+
+function resetBuktiInput() {
+    const input = document.getElementById('detail-bukti');
+    const preview = document.getElementById('buktiPreview');
+    if (input) input.value = '';
+    if (preview) {
+        preview.removeAttribute('src');
+        preview.style.display = 'none';
+    }
+}
+
+function previewBukti(input) {
+    const preview = document.getElementById('buktiPreview');
+    if (!preview) return;
+
+    const file = input.files && input.files[0];
+    if (!file) {
+        resetBuktiInput();
+        return;
+    }
+
+    if (!['image/jpeg', 'image/png'].includes(file.type)) {
+        showConfirmModal('Validasi', '❌ Bukti transfer harus berformat JPG atau PNG.', () => { }, 'danger');
+        resetBuktiInput();
+        return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+        showConfirmModal('Validasi', '❌ Ukuran bukti transfer maksimal 5 MB.', () => { }, 'danger');
+        resetBuktiInput();
+        return;
+    }
+
+    preview.src = URL.createObjectURL(file);
+    preview.style.display = 'block';
 }
 
 // ================= STATUS INFO TOGGLE =================
@@ -201,13 +254,20 @@ function toggleStatusInfo() {
         alasanGroup.style.display = (status === 'ditolak') ? 'block' : 'none';
     }
 
+    // Upload bukti transfer: hanya saat akan menyetujui penarikan yang masih diproses
+    const buktiGroup = document.getElementById('buktiTransferGroup');
+    if (buktiGroup) {
+        buktiGroup.style.display =
+            (status === 'berhasil' && currentStatus === 'diproses') ? 'block' : 'none';
+    }
+
     const messages = {
         'diproses': {
             text: 'Status masih dalam proses verifikasi',
             class: 'info'
         },
         'berhasil': {
-            text: 'Penarikan disetujui. Saldo sudah dipotong dan admin akan melakukan transfer manual.',
+            text: 'Penarikan disetujui. Pastikan dana sudah ditransfer, lalu unggah bukti transfernya.',
             class: 'success'
         },
         'ditolak': {
@@ -302,11 +362,20 @@ function updateStatus() {
         return;
     }
 
+    // Validate bukti transfer for approval
+    const buktiInput = document.getElementById('detail-bukti');
+    if (status === 'berhasil' && (!buktiInput || !buktiInput.files || !buktiInput.files[0])) {
+        showConfirmModal('Validasi', '❌ Bukti transfer wajib diunggah sebelum menyetujui penarikan!', () => {
+            if (buktiInput) buktiInput.focus();
+        }, 'danger');
+        return;
+    }
+
     // Prepare messages
     const messages = {
         'berhasil': {
             title: 'Konfirmasi Persetujuan',
-            message: 'Yakin ingin mengubah status menjadi BERHASIL?\n\nSaldo sudah terpotong dan admin akan melakukan transfer manual.',
+            message: 'Yakin ingin mengubah status menjadi BERHASIL?\n\nSaldo pengguna akan dipotong dan bukti transfer akan disimpan. Pastikan dana sudah benar-benar ditransfer.',
             type: 'success'
         },
         'ditolak': {
@@ -339,24 +408,29 @@ function submitStatusUpdate(status, alasanInput) {
         return;
     }
 
-    const requestBody = {
-        status: status,
-        _method: 'PUT'
-    };
+    // FormData (multipart) supaya file bukti transfer ikut terkirim.
+    // Content-Type TIDAK boleh di-set manual agar browser menambahkan boundary.
+    const formData = new FormData();
+    formData.append('status', status);
+    formData.append('_method', 'PUT');
 
     if (alasanInput) {
-        requestBody.alasan_penolakan = alasanInput.value;
+        formData.append('alasan_penolakan', alasanInput.value);
+    }
+
+    const buktiInput = document.getElementById('detail-bukti');
+    if (status === 'berhasil' && buktiInput && buktiInput.files && buktiInput.files[0]) {
+        formData.append('bukti_transfer', buktiInput.files[0]);
     }
 
     fetch(`/admin/bank-sampah/penarikan/${currentId}/status`, {
         method: 'POST',
         headers: {
-            'Content-Type': 'application/json',
             'X-CSRF-TOKEN': csrfToken,
             'Accept': 'application/json',
             'X-Requested-With': 'XMLHttpRequest'
         },
-        body: JSON.stringify(requestBody)
+        body: formData
     })
         .then(response => response.json())
         .then(data => {
@@ -368,7 +442,8 @@ function submitStatusUpdate(status, alasanInput) {
                     location.reload();
                 }, 2000);
             } else {
-                showConfirmModal('Error', '❌ ' + data.message, () => { }, 'danger');
+                const firstError = data.errors ? Object.values(data.errors)[0][0] : null;
+                showConfirmModal('Error', '❌ ' + (firstError || data.message), () => { }, 'danger');
             }
         })
         .catch(error => {

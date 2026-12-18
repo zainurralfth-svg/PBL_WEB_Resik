@@ -242,6 +242,7 @@ class PenarikanController extends Controller
                 'id_masyarakat' => $penarikan->id_masyarakat,
                 'id_pns' => $penarikan->id_pns,
                 'masyarakat' => $penarikan->masyarakat,
+                'bukti_transfer_url' => static::uploadUrl($penarikan->bukti_transfer),
                 'pns' => $penarikan->pns // Sekarang ini berisi data desa & kecamatan
             ])
         );
@@ -255,6 +256,11 @@ class PenarikanController extends Controller
         $request->validate([
             'alasan_penolakan' => 'nullable|string|max:255',
             'status' => 'required|in:diproses,berhasil,ditolak',
+            'bukti_transfer' => 'nullable|image|mimes:jpg,jpeg,png|max:5120',
+        ], [
+            'bukti_transfer.image' => 'Bukti transfer harus berupa gambar.',
+            'bukti_transfer.mimes' => 'Bukti transfer harus berformat JPG atau PNG.',
+            'bukti_transfer.max' => 'Ukuran bukti transfer maksimal 5MB.',
         ]);
 
         $penarikan = Penarikan::findOrFail($id);
@@ -276,8 +282,20 @@ class PenarikanController extends Controller
             ], 422);
         }
 
+        // Penarikan hanya boleh disetujui jika admin sudah mentransfer dana
+        // dan melampirkan bukti transfernya.
+        if ($statusBaru === 'berhasil' && ! $request->hasFile('bukti_transfer')) {
+            return response()->json([
+                'success' => false,
+                'message' => '❌ Bukti transfer wajib diunggah sebelum menyetujui penarikan!'
+            ], 422);
+        }
+
+        $buktiPath = null;   // path file yang disimpan (untuk dibersihkan jika gagal)
+        $committed = false;  // true setelah transaksi DB benar-benar sukses
+
         try {
-            $result = DB::transaction(function () use ($id, $statusBaru, $request) {
+            $result = DB::transaction(function () use ($id, $statusBaru, $request, &$buktiPath) {
                 $penarikan = Penarikan::where('id_penarikan', $id)
                     ->lockForUpdate()
                     ->firstOrFail();
@@ -346,7 +364,7 @@ class PenarikanController extends Controller
 
                     $user->decrement('saldo', $penarikan->jumlah_uang);
                     $penarikan->saldo_dipotong = true;
-                    $message = '✅ Penarikan disetujui dan saldo telah dipotong. Silakan transfer ke rekening anggota.';
+                    $message = '✅ Penarikan disetujui, saldo telah dipotong, dan bukti transfer tersimpan.';
                 } elseif ($statusBaru === 'ditolak') {
                     if ($penarikan->saldo_dipotong) {
                         if ($penarikan->id_masyarakat) {
@@ -361,6 +379,22 @@ class PenarikanController extends Controller
                     } else {
                         $message = '❌ Penarikan ditolak. Saldo tidak berubah.';
                     }
+                }
+
+                if ($statusBaru === 'berhasil') {
+                    $file = $request->file('bukti_transfer');
+                    $destination = $this->uploadDir('penarikan/bukti');
+
+                    if (!is_dir($destination)) {
+                        mkdir($destination, 0755, true);
+                    }
+
+                    $filename = time() . '_bukti_' . $penarikan->id_penarikan
+                        . '.' . ($file->guessExtension() ?: 'jpg');
+                    $file->move($destination, $filename);
+
+                    $buktiPath = 'penarikan/bukti/' . $filename;
+                    $penarikan->bukti_transfer = $buktiPath;
                 }
 
                 $penarikan->status = $statusBaru;
@@ -383,6 +417,8 @@ class PenarikanController extends Controller
                     'message' => $result['message'],
                 ], $result['code']);
             }
+
+            $committed = true;
 
             $penarikan = $result['penarikan'];
 
@@ -408,6 +444,14 @@ class PenarikanController extends Controller
                 'status_baru' => $result['status_baru']
             ]);
         } catch (\Exception $e) {
+            // Transaksi gagal/rollback: jangan tinggalkan file bukti yatim.
+            if ($buktiPath && ! $committed) {
+                $file = $this->uploadDir('penarikan/bukti') . '/' . basename($buktiPath);
+                if (is_file($file)) {
+                    @unlink($file);
+                }
+            }
+
             Log::error('Gagal update status penarikan', [
                 'id_penarikan' => $id,
                 'error' => $e->getMessage(),

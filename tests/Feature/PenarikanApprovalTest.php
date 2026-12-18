@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Http\Controllers\BankSampah\PenarikanController as AdminPenarikanController;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Schema;
@@ -68,6 +69,7 @@ class PenarikanApprovalTest extends TestCase
             $table->unsignedBigInteger('updated_by')->nullable();
             $table->timestamp('tanggal_disetujui')->nullable();
             $table->boolean('saldo_dipotong')->default(true);
+            $table->string('bukti_transfer')->nullable();
         });
 
         Schema::create('admin', function (Blueprint $table) {
@@ -110,7 +112,9 @@ class PenarikanApprovalTest extends TestCase
 
         $penarikanId = $response->json('data.id');
         $adminResponse = app(AdminPenarikanController::class)->updateStatus(
-            Request::create('/', 'PUT', ['status' => 'berhasil']),
+            Request::create('/', 'PUT', ['status' => 'berhasil'], [], [
+                'bukti_transfer' => $this->fakeBukti(),
+            ]),
             $penarikanId
         );
 
@@ -121,6 +125,60 @@ class PenarikanApprovalTest extends TestCase
             'status' => 'berhasil',
             'saldo_dipotong' => 1,
         ]);
+
+        // Bukti transfer tersimpan di DB dan filenya ada di disk
+        $path = DB::table('penarikan')->where('id_penarikan', $penarikanId)->value('bukti_transfer');
+        $this->assertNotNull($path);
+        $this->assertFileExists(public_path('uploads/' . $path));
+        @unlink(public_path('uploads/' . $path));
+    }
+
+    public function test_approval_without_transfer_proof_is_rejected_and_balance_unchanged(): void
+    {
+        $response = $this->postJson('/api/penarikan', $this->requestData(60000));
+        $response->assertOk();
+        $penarikanId = $response->json('data.id');
+
+        $adminResponse = app(AdminPenarikanController::class)->updateStatus(
+            Request::create('/', 'PUT', ['status' => 'berhasil']),
+            $penarikanId
+        );
+
+        $this->assertSame(422, $adminResponse->getStatusCode());
+        $this->assertSame(100000.0, (float) DB::table('masyarakat')->value('saldo'));
+        $this->assertDatabaseHas('penarikan', [
+            'id_penarikan' => $penarikanId,
+            'status' => 'diproses',
+            'bukti_transfer' => null,
+        ]);
+    }
+
+    public function test_rejection_does_not_require_transfer_proof(): void
+    {
+        $response = $this->postJson('/api/penarikan', $this->requestData(60000));
+        $response->assertOk();
+
+        $adminResponse = app(AdminPenarikanController::class)->updateStatus(
+            Request::create('/', 'PUT', [
+                'status' => 'ditolak',
+                'alasan_penolakan' => 'Data rekening tidak sesuai',
+            ]),
+            $response->json('data.id')
+        );
+
+        $this->assertSame(200, $adminResponse->getStatusCode());
+        $this->assertDatabaseHas('penarikan', ['status' => 'ditolak', 'bukti_transfer' => null]);
+    }
+
+    /** PNG 1x1 asli, supaya lolos aturan `image` tanpa ekstensi GD. */
+    private function fakeBukti(): UploadedFile
+    {
+        $tmp = tempnam(sys_get_temp_dir(), 'bukti') . '.png';
+        file_put_contents($tmp, base64_decode(
+            'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=='
+        ));
+
+        return new UploadedFile($tmp, 'bukti.png', 'image/png', null, true);
     }
 
     public function test_rejected_new_request_does_not_change_balance(): void

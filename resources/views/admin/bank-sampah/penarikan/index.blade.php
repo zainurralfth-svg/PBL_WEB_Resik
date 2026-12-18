@@ -357,6 +357,27 @@
                         </select>
                     </div>
 
+                    {{-- Upload bukti transfer: wajib saat status diubah ke Berhasil --}}
+                    <div id="buktiTransferGroup" class="form-group" style="display: none;">
+                        <label class="form-label label-primary">Bukti Transfer <span class="required">*</span></label>
+                        <input type="file" id="detail-bukti" class="form-input" accept="image/png,image/jpeg"
+                            onchange="previewBukti(this)">
+                        <small style="display:block;margin-top:6px;color:#6b7280;">
+                            Unggah setelah dana benar-benar ditransfer. Format JPG/PNG, maksimal 5 MB.
+                        </small>
+                        <img id="buktiPreview" alt="Pratinjau bukti transfer"
+                            style="display:none;margin-top:10px;max-width:100%;max-height:260px;border-radius:8px;border:1px solid #e5e7eb;">
+                    </div>
+
+                    {{-- Bukti yang sudah tersimpan (penarikan berstatus Berhasil) --}}
+                    <div id="buktiTersimpanGroup" class="form-group" style="display: none;">
+                        <label class="form-label label-primary">Bukti Transfer</label>
+                        <a id="buktiTersimpanLink" href="#" target="_blank" rel="noopener">
+                            <img id="buktiTersimpanImg" alt="Bukti transfer"
+                                style="max-width:100%;max-height:260px;border-radius:8px;border:1px solid #e5e7eb;">
+                        </a>
+                    </div>
+
                     <div id="alasanPenolakanGroup" class="form-group" style="display: none;">
                         <label class="form-label label-danger">Alasan Penolakan <span class="required">*</span></label>
                         <textarea id="detail-alasan" class="form-textarea" rows="3" placeholder="Masukkan alasan penolakan..."></textarea>

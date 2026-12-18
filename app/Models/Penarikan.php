@@ -30,6 +30,7 @@ class Penarikan extends Model
         'updated_by',
         'tanggal_disetujui',
         'saldo_dipotong',
+        'bukti_transfer',
     ];
 
     protected $casts = [
