@@ -3,6 +3,7 @@
 @section('title', 'Data Penjemputan B3')
 
 @push('styles')
+    <link rel="stylesheet" href="{{ asset('css/jenis-sampah.css?v=' . time()) }}">
     <link rel="stylesheet" href="{{ asset('css/b3.css?v=' . time()) }}">
     <link rel="stylesheet" href="{{ asset('css/b3-pendaftaran.css?v=' . time()) }}">
 @endpush
@@ -12,18 +13,21 @@
         $periodes = $periodes ?? collect();
     @endphp
 
-    {{-- Kolom pencarian --}}
-    <div class="b3-top">
-        <form class="b3-search" method="GET" action="{{ route('admin.b3.penjemputan.index') }}" role="search">
+    <div class="page-container">
+        <div class="search-top">
+        <form class="search-box" method="GET" action="{{ route('admin.b3.penjemputan.index') }}" role="search">
             @if (request('periode_id')) <input type="hidden" name="periode_id" value="{{ request('periode_id') }}"> @endif
             @if (request('desa_id')) <input type="hidden" name="desa_id" value="{{ request('desa_id') }}"> @endif
-            <input type="search" name="q" value="{{ request('q') }}" placeholder="Cari data berdasarkan nama atau desa" aria-label="Cari data">
-            <button type="submit" aria-label="Cari"><img src="{{ asset('assets/icons/search.png') }}" alt=""></button>
+            <i class="fas fa-search search-icon"></i>
+            <input type="search" name="q" value="{{ request('q') }}" class="search-input"
+                placeholder="Cari data berdasarkan nama atau desa" aria-label="Cari data">
         </form>
-    </div>
+        </div>
 
-    <div class="b3-card">
-        <h1 class="b3-title">Data Penjemputan B3</h1>
+        <div class="content-header">
+            <h2 class="page-title">Data Penjemputan B3</h2>
+        </div>
+        <div class="green-divider"></div>
 
         @if ($errors->any())
             <div class="b3-alert b3-alert--err" role="alert">{{ $errors->first() }}</div>
@@ -64,7 +68,7 @@
         </form>
 
         {{-- Tabel --}}
-        <div class="b3-tablewrap">
+        <div class="table-container b3-tablewrap">
             <table class="b3-table b3-table--penjemputan">
                 <thead>
                     <tr>

@@ -183,6 +183,76 @@ class B3PickupCompletionTest extends TestCase
         $this->assertDatabaseCount('b3_periode', 0);
     }
 
+    public function test_period_creation_saves_weight_and_liter_limits(): void
+    {
+        $desaId = DB::table('desa')->insertGetId(['nama_desa' => 'Desa Uji'], 'id_desa');
+
+        $this->withoutMiddleware()
+            ->post('/admin/b3/periode', [
+                '_form' => 'buat-periode',
+                'id_desa' => [$desaId],
+                'tgl_buka' => now()->addDay()->toDateString(),
+                'tgl_tutup' => now()->addDays(2)->toDateString(),
+                'tgl_jemput' => now()->addDays(3)->toDateString(),
+                'berat_min' => 1,
+                'berat_max' => 10,
+                'liter_min' => 2,
+                'liter_max' => 5,
+            ])
+            ->assertRedirect();
+
+        $this->assertDatabaseHas('b3_periode', [
+            'berat_min' => 1,
+            'berat_max' => 10,
+            'liter_min' => 2,
+            'liter_max' => 5,
+        ]);
+    }
+
+    public function test_b3_registration_enforces_the_period_liter_limits(): void
+    {
+        $desaId = DB::table('desa')->insertGetId(['nama_desa' => 'Desa Uji'], 'id_desa');
+        $masyarakatId = DB::table('masyarakat')->insertGetId([
+            'nama' => 'Warga Uji',
+            'id_desa' => $desaId,
+        ], 'id_masyarakat');
+        $periodeId = DB::table('b3_periode')->insertGetId([
+            'tgl_buka' => now()->subDay()->toDateString(),
+            'tgl_tutup' => now()->addDay()->toDateString(),
+            'tgl_jemput' => now()->addDays(2)->toDateString(),
+            'liter_min' => 2,
+            'liter_max' => 5,
+        ], 'id_periode');
+        DB::table('b3_periode_desa')->insert([
+            'id_periode' => $periodeId,
+            'id_desa' => $desaId,
+        ]);
+        DB::table('jenis_sampah')->insert([
+            'jenis' => 'Oli bekas',
+            'satuan' => 'Lt',
+            'kategori' => 'b3',
+            'aktif' => true,
+        ]);
+
+        $this->postJson('/api/b3', [
+            'id_periode' => $periodeId,
+            'id_masyarakat' => $masyarakatId,
+            'est_liter' => 1,
+            'items' => [['jenis_b3' => 'Oli bekas']],
+        ])
+            ->assertStatus(422)
+            ->assertJsonPath('errors.est_liter.0', 'Volume harus antara 2 dan 5 liter.');
+
+        $this->postJson('/api/b3', [
+            'id_periode' => $periodeId,
+            'id_masyarakat' => $masyarakatId,
+            'est_liter' => 6,
+            'items' => [['jenis_b3' => 'Oli bekas']],
+        ])
+            ->assertStatus(422)
+            ->assertJsonPath('errors.est_liter.0', 'Volume harus antara 2 dan 5 liter.');
+    }
+
     public function test_legacy_pickup_statuses_are_normalized_without_losing_rejection_status(): void
     {
         $menungguId = DB::table('b3_pendaftarans')->insertGetId([
@@ -268,6 +338,38 @@ class B3PickupCompletionTest extends TestCase
         );
     }
 
+    public function test_pickup_and_route_summaries_include_weight_and_liters(): void
+    {
+        $periodeId = DB::table('b3_periode')->insertGetId([
+            'tgl_buka' => now()->subDays(5)->toDateString(),
+            'tgl_tutup' => now()->subDay()->toDateString(),
+            'tgl_jemput' => now()->toDateString(),
+            'id_petugas' => 7,
+            'selesai_at' => null,
+        ], 'id_periode');
+        DB::table('b3_pendaftarans')->insert([
+            'id_periode' => $periodeId,
+            'id_petugas' => 7,
+            'status' => 'selesai',
+            'est_berat' => 5,
+            'est_liter' => 4,
+            'berat_dijemput' => 3,
+            'liter_dijemput' => 6,
+        ]);
+
+        $this->getJson('/api/petugas/b3-muatan?id_petugas=7')
+            ->assertOk()
+            ->assertJsonPath('data.berat_aktual', 3)
+            ->assertJsonPath('data.liter_aktual', 6);
+
+        $this->getJson('/api/petugas/b3-rute?id_petugas=7')
+            ->assertOk()
+            ->assertJsonPath('data.total_berat', 5)
+            ->assertJsonPath('data.total_liter', 4)
+            ->assertJsonPath('data.list_desa.0.est_berat_desa', 5)
+            ->assertJsonPath('data.list_desa.0.est_liter_desa', 4);
+    }
+
     private function createSchema(): void
     {
         Schema::create('desa', function (Blueprint $table) {
@@ -280,6 +382,7 @@ class B3PickupCompletionTest extends TestCase
             $table->string('nama');
             $table->string('no_telepon')->nullable();
             $table->string('alamat')->nullable();
+            $table->unsignedInteger('id_desa')->nullable();
             $table->decimal('saldo', 12, 2)->default(0);
         });
 
@@ -301,9 +404,27 @@ class B3PickupCompletionTest extends TestCase
             $table->date('tgl_buka');
             $table->date('tgl_tutup');
             $table->date('tgl_jemput');
+            $table->decimal('berat_min', 8, 2)->default(0);
+            $table->decimal('berat_max', 8, 2)->default(99999);
+            $table->decimal('liter_min', 8, 2)->default(0);
+            $table->decimal('liter_max', 8, 2)->default(99999);
             $table->timestamp('selesai_at')->nullable();
             $table->unsignedInteger('id_petugas')->nullable();
             $table->timestamps();
+        });
+
+        Schema::create('b3_periode_desa', function (Blueprint $table) {
+            $table->increments('id');
+            $table->unsignedInteger('id_periode');
+            $table->unsignedInteger('id_desa');
+        });
+
+        Schema::create('jenis_sampah', function (Blueprint $table) {
+            $table->increments('id_jenis_sampah');
+            $table->string('jenis');
+            $table->string('satuan')->nullable();
+            $table->string('kategori')->nullable();
+            $table->boolean('aktif')->default(true);
         });
 
         Schema::create('b3_pendaftarans', function (Blueprint $table) {

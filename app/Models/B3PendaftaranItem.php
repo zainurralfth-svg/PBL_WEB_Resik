@@ -12,6 +12,7 @@ class B3PendaftaranItem extends Model
     protected $fillable = [
         'id_pendaftaran',
         'jenis_b3',
+        'satuan',
         'jumlah',
         'jumlah_petugas',
         'jumlah_verifikasi',

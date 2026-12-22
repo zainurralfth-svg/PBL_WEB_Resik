@@ -20,6 +20,8 @@ return new class extends Migration
             $table->date('tgl_jemput');
             $table->decimal('berat_min', 8, 2)->default(0);
             $table->decimal('berat_max', 8, 2);
+            $table->decimal('liter_min', 8, 2)->default(0);
+            $table->decimal('liter_max', 8, 2)->default(99999);
             // Tanpa foreign key ke tabel petugas: struktur DB produksi
             // belum tentu sama dengan migration lama.
             $table->unsignedBigInteger('id_petugas')->nullable()->index();

@@ -23,14 +23,17 @@
             (object) ['id_periode' => 1, 'desa' => $nganjuk->whereIn('id_desa', [1, 2, 3])->values(),
                 'tgl_buka' => \Carbon\Carbon::create(2026, 10, 1), 'tgl_tutup' => \Carbon\Carbon::create(2026, 10, 12),
                 'tgl_jemput' => \Carbon\Carbon::create(2026, 10, 15), 'berat_min' => 1, 'berat_max' => 10,
+                'liter_min' => 1, 'liter_max' => 10,
                 'petugas' => null, 'status' => 'Dibuka'],
             (object) ['id_periode' => 2, 'desa' => $nganjuk->whereIn('id_desa', [4, 5])->values(),
                 'tgl_buka' => \Carbon\Carbon::create(2026, 10, 1), 'tgl_tutup' => \Carbon\Carbon::create(2026, 10, 12),
                 'tgl_jemput' => \Carbon\Carbon::create(2026, 10, 16), 'berat_min' => 1, 'berat_max' => 10,
+                'liter_min' => 1, 'liter_max' => 10,
                 'petugas' => (object) ['nama_lengkap' => 'Dika'], 'status' => 'Dibuka'],
             (object) ['id_periode' => 3, 'desa' => $pace,
                 'tgl_buka' => \Carbon\Carbon::create(2026, 10, 15), 'tgl_tutup' => \Carbon\Carbon::create(2026, 11, 5),
                 'tgl_jemput' => \Carbon\Carbon::create(2026, 11, 18), 'berat_min' => 1, 'berat_max' => 10,
+                'liter_min' => 1, 'liter_max' => 10,
                 'petugas' => null, 'status' => 'Dijadwalkan'],
         ]);
         // [id_periode => [id_desa => jumlah warga]]
@@ -84,17 +87,18 @@
 
 @php
     // 1 -> "1", 10 -> "10", 2.5 -> "2,5"
-    $kg = fn ($v) => rtrim(rtrim(number_format((float) $v, 1, ',', ''), '0'), ',');
+    $formatKuota = fn ($v) => rtrim(rtrim(number_format((float) $v, 1, ',', ''), '0'), ',');
 @endphp
 
-<div class="b3-tablewrap">
-    <table class="b3-table b3-table--periode">
-        <div class="b3-filter">
+<div class="b3-filter">
         <a href="{{ route('admin.b3.periode.index', array_merge(request()->except('tampil'), ['tampil' => 'berjalan'])) }}"
            class="b3-filter__btn {{ ($filter ?? 'berjalan') === 'berjalan' ? 'is-active' : '' }}">Berjalan</a>
         <a href="{{ route('admin.b3.periode.index', array_merge(request()->except('tampil'), ['tampil' => 'selesai'])) }}"
            class="b3-filter__btn {{ ($filter ?? 'berjalan') === 'selesai' ? 'is-active' : '' }}">Selesai</a>
-    </div>
+</div>
+
+<div class="table-container b3-tablewrap">
+    <table class="b3-table b3-table--periode">
         <thead>
             <tr>
                 <th>Wilayah (rute desa)</th>
@@ -122,7 +126,10 @@
                     </td>
                     <td>{{ $format($p->tgl_buka) }} - {{ $format($p->tgl_tutup) }}</td>
                     <td>{{ $format($p->tgl_jemput) }}</td>
-                    <td>{{ $kg($p->berat_min) }} - {{ $kg($p->berat_max) }} kg</td>
+                    <td>
+                        {{ $formatKuota($p->berat_min) }} - {{ $formatKuota($p->berat_max) }} kg
+                        <span class="b3-sub">{{ $formatKuota($p->liter_min) }} - {{ $formatKuota($p->liter_max) }} liter</span>
+                    </td>
                     <td>
                         {{ array_sum($perDesa) }} warga
                         <span class="b3-sub">

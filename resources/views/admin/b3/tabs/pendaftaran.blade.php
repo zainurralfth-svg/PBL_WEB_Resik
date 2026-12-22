@@ -28,7 +28,7 @@
 </form>
 
 {{-- Tabel --}}
-<div class="b3-tablewrap">
+<div class="table-container b3-tablewrap">
     <table class="b3-table">
         <thead>
             <tr>

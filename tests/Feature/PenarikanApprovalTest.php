@@ -170,6 +170,32 @@ class PenarikanApprovalTest extends TestCase
         $this->assertDatabaseHas('penarikan', ['status' => 'ditolak', 'bukti_transfer' => null]);
     }
 
+    public function test_withdrawal_history_and_detail_return_transfer_proof_path(): void
+    {
+        $proofPath = 'penarikan/bukti/transfer-proof.png';
+        $penarikanId = DB::table('penarikan')->insertGetId([
+            'id_masyarakat' => 1,
+            'nama_penerima' => 'Test User',
+            'jumlah_uang' => 50000,
+            'jenis_layanan' => 'e-wallet',
+            'jenis_ewallet' => 'Dana',
+            'nomor_ewallet' => '08123456789',
+            'status' => 'berhasil',
+            'tanggal_penarikan' => now(),
+            'bukti_transfer' => $proofPath,
+        ], 'id_penarikan');
+
+        $this->getJson('/api/penarikan?id_masyarakat=1&tipe_user=masyarakat')
+            ->assertOk()
+            ->assertJsonPath('data.0.bukti_transfer', $proofPath);
+
+        $this->getJson(
+            "/api/penarikan/{$penarikanId}?id_masyarakat=1&tipe_user=masyarakat"
+        )
+            ->assertOk()
+            ->assertJsonPath('data.bukti_transfer', $proofPath);
+    }
+
     /** PNG 1x1 asli, supaya lolos aturan `image` tanpa ekstensi GD. */
     private function fakeBukti(): UploadedFile
     {

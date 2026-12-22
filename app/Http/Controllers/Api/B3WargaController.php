@@ -57,6 +57,8 @@ class B3WargaController extends Controller
             'tgl_jemput' => $periode->tgl_jemput->toDateString(),
             'berat_min'  => (float) $periode->berat_min,
             'berat_max'  => (float) $periode->berat_max,
+            'liter_min'  => (float) $periode->liter_min,
+            'liter_max'  => (float) $periode->liter_max,
             'status'     => $periode->status, // Dijadwalkan | Dibuka
         ]);
     }
@@ -248,6 +250,15 @@ class B3WargaController extends Controller
                 . ' dan ' . (float) $periode->berat_max . ' kg',
                 422,
                 ['est_berat' => ['Berat harus antara ' . (float) $periode->berat_min . ' dan ' . (float) $periode->berat_max . ' kg.']]
+            );
+        }
+
+        if ($perluLiter && ($liter < (float) $periode->liter_min || $liter > (float) $periode->liter_max)) {
+            return $this->gagal(
+                'Perkiraan volume harus antara ' . (float) $periode->liter_min
+                . ' dan ' . (float) $periode->liter_max . ' liter',
+                422,
+                ['est_liter' => ['Volume harus antara ' . (float) $periode->liter_min . ' dan ' . (float) $periode->liter_max . ' liter.']]
             );
         }
 

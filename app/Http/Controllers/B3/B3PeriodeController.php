@@ -89,6 +89,8 @@ class B3PeriodeController extends Controller
             'tgl_jemput' => ['required', 'date', 'after_or_equal:tgl_tutup'],
             'berat_min'  => ['required', 'numeric', 'min:0'],
             'berat_max'  => ['required', 'numeric', 'gte:berat_min'],
+            'liter_min'  => ['required', 'numeric', 'min:0'],
+            'liter_max'  => ['required', 'numeric', 'gte:liter_min'],
             'id_petugas' => [
                 'nullable',
                 'integer',
@@ -100,6 +102,7 @@ class B3PeriodeController extends Controller
             'tgl_tutup.after_or_equal'  => 'Tanggal tutup tidak boleh sebelum tanggal buka.',
             'tgl_jemput.after_or_equal' => 'Tanggal penjemputan tidak boleh sebelum tanggal tutup.',
             'berat_max.gte'             => 'Berat maksimal tidak boleh lebih kecil dari berat minimal.',
+            'liter_max.gte'             => 'Volume maksimal tidak boleh lebih kecil dari volume minimal.',
             'id_petugas.exists'         => 'Petugas yang dipilih tidak ditemukan.',
         ]);
 
@@ -126,6 +129,8 @@ class B3PeriodeController extends Controller
                 'tgl_jemput' => $data['tgl_jemput'],
                 'berat_min'  => $data['berat_min'],
                 'berat_max'  => $data['berat_max'],
+                'liter_min'  => $data['liter_min'],
+                'liter_max'  => $data['liter_max'],
                 'id_petugas' => $data['id_petugas'] ?? null,
             ]);
             $periode->desa()->sync($data['id_desa']);

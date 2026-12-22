@@ -198,6 +198,7 @@ class PenarikanController extends Controller
                         'tanggal_penarikan' => $p->tanggal_penarikan ? $p->tanggal_penarikan->format('d-m-Y H:i') : null,
                         'alasan_penolakan' => $p->alasan_penolakan,
                         'tanggal_disetujui' => $p->tanggal_disetujui ? $p->tanggal_disetujui->format('d-m-Y H:i') : null,
+                        'bukti_transfer' => $p->bukti_transfer,
                     ];
                 });
 
@@ -285,6 +286,7 @@ class PenarikanController extends Controller
                     'tanggal_disetujui' => $penarikan->tanggal_disetujui
                         ? $penarikan->tanggal_disetujui->format('d-m-Y H:i')
                         : null,
+                    'bukti_transfer' => $penarikan->bukti_transfer,
                 ]
             ]);
         } catch (\Exception $e) {

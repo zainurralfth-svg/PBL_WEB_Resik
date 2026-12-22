@@ -8,6 +8,7 @@
 @section('title', 'B3 - Penjemputan')
 
 @push('styles')
+    <link rel="stylesheet" href="{{ asset('css/jenis-sampah.css?v=' . time()) }}">
     <link rel="stylesheet" href="{{ asset('css/b3.css?v=' . time()) }}">
     <link rel="stylesheet" href="{{ asset('css/b3-pendaftaran.css?v=' . time()) }}">
 @endpush
@@ -39,15 +40,19 @@
         }
     @endphp
 
-    <div class="b3-top">
-        <form class="b3-search" method="GET" action="{{ url()->current() }}" role="search">
-            <input type="search" name="q" value="{{ request('q') }}" placeholder="Cari data berdasarkan nama atau lokasi" aria-label="Cari data">
-            <button type="submit" aria-label="Cari"><img src="{{ asset('assets/icons/search.png') }}" alt=""></button>
-        </form>
-    </div>
+    <div class="page-container">
+        <div class="search-top">
+            <form class="search-box" method="GET" action="{{ url()->current() }}" role="search">
+                <i class="fas fa-search search-icon"></i>
+                <input type="search" name="q" value="{{ request('q') }}" class="search-input"
+                    placeholder="Cari data berdasarkan nama atau lokasi" aria-label="Cari data">
+            </form>
+        </div>
 
-    <div class="b3-card">
-        <h1 class="b3-title">{{ $tab === 'periode' ? 'B3: Periode Penjemputan' : 'B3: Pendaftaran' }}</h1>
+        <div class="content-header">
+            <h2 class="page-title">{{ $tab === 'periode' ? 'Periode Penjemputan B3' : 'Pendaftaran B3' }}</h2>
+        </div>
+        <div class="green-divider"></div>
 
         @if ($errors->any())
             <div class="b3-alert b3-alert--err" role="alert">{{ $errors->first() }}</div>

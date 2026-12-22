@@ -117,6 +117,14 @@
                 <label for="bp-max">Maksimal Per Orang (kg)</label>
                 <input type="number" id="bp-max" name="berat_max" min="0" step="0.1" value="{{ old('berat_max', 10) }}" required>
             </div>
+            <div class="bp-field">
+                <label for="bp-liter-min">Minimal Volume (liter)</label>
+                <input type="number" id="bp-liter-min" name="liter_min" min="0" step="0.1" value="{{ old('liter_min', 1) }}" required>
+            </div>
+            <div class="bp-field">
+                <label for="bp-liter-max">Maksimal Volume Per Orang (liter)</label>
+                <input type="number" id="bp-liter-max" name="liter_max" min="0" step="0.1" value="{{ old('liter_max', 10) }}" required>
+            </div>
         </div>
 
         <div class="b3-dialog__aksi">

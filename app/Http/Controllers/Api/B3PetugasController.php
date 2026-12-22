@@ -206,6 +206,7 @@ class B3PetugasController extends Controller
                 'dijemput_desa'    => $dijemput,
                 'tidak_ada_desa'   => $tidakAda,
                 'est_berat_desa'   => round((float) $grup->sum('est_berat'), 1),
+                'est_liter_desa'   => round((float) $grup->sum('est_liter'), 1),
                 'status_rute' => ($total > 0 && ($dijemput + $tidakAda) >= $total) ? 'Selesai' : 'Dijadwalkan',
             ];
         })->sortBy('nama_desa')->values();
@@ -216,6 +217,7 @@ class B3PetugasController extends Controller
                 'wilayah'     => $this->namaWilayah($tugas),
                 'total_warga' => $tugas->count(),
                 'total_berat' => round((float) $tugas->sum('est_berat'), 1),
+                'total_liter' => round((float) $tugas->sum('est_liter'), 1),
                 'dijemput'    => $tugas->whereIn('status', self::SUDAH_DITANGANI)->count(),
                 'bisa_dijemput' => $tugas->contains(fn ($t) => (bool) $t->periode?->bisaDijemput()),
                 'mulai_jemput'  => $tugas->map(fn ($t) => $t->periode?->tgl_tutup?->copy()->addDay())
@@ -345,7 +347,24 @@ class B3PetugasController extends Controller
             $beratTotal = (float) $beratTotal;
             $literTotal = (float) ($input['liter'] ?? 0);
 
-            if ($beratTotal <= 0 && $literTotal <= 0) {
+            $semuaItem  = $p->items()->get();
+            $perluKg    = $semuaItem->contains('ukur', 'kg');
+            $perluLiter = $semuaItem->contains('ukur', 'liter');
+            if (! $perluKg && $perluLiter) {
+                $beratTotal = 0.0;
+            }
+            if (! $perluLiter && $perluKg) {
+                $literTotal = 0.0;
+            }
+
+            if ($perluKg && $beratTotal <= 0) {
+                return ['kode' => 422, 'pesan' => 'Berat aktual (kg) wajib diisi.'];
+            }
+            if ($perluLiter && $literTotal <= 0) {
+                return ['kode' => 422, 'pesan' => 'Volume aktual (liter) wajib diisi.'];
+            }
+            // Data lama tanpa satuan: cukup salah satu terisi
+            if (! $perluKg && ! $perluLiter && $beratTotal <= 0 && $literTotal <= 0) {
                 return ['kode' => 422, 'pesan' => 'Isi berat (kg) atau volume (liter) aktual.'];
             }
 
@@ -519,8 +538,7 @@ public function tidakAda(Request $request, $id)
 
     /**
      * GET /petugas/b3-muatan?id_petugas=.. (layar Ringkasan Muatan)
-     * Hanya menghitung yang sudah dijemput. Muatan per jenis dalam jumlah item (pcs),
-     * karena berat tersimpan per pendaftar, bukan per jenis.
+     * Hanya menghitung pendaftaran yang sudah ditangani, termasuk total berat dan volume aktual.
      */
     public function getMuatan(Request $request)
     {
@@ -552,6 +570,7 @@ public function tidakAda(Request $request, $id)
                 'dijemput'     => $selesai->count(),
                 'total_warga'  => $tugas->count(),
                 'berat_aktual' => round((float) $selesai->sum(fn ($t) => (float) $t->berat_dijemput), 1),
+                'liter_aktual' => round((float) $selesai->sum(fn ($t) => (float) $t->liter_dijemput), 1),
                 'muatan'       => $perJenis,
             ],
         ], 200);

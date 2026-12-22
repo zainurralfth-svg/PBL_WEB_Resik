@@ -19,3 +19,30 @@
 .b3-search button{border:0;background:none;padding:0;cursor:pointer;display:flex}
 .b3-search img{width:17px;height:17px;opacity:.7}
 @media (max-width:700px){.b3-search{width:100%}}
+
+/* B3 mengikuti kerangka visual halaman admin lainnya */
+.page-container .search-top{margin-bottom:15px}
+.page-container .search-box{height:40px;width:400px}
+.page-container .content-header{min-height:40px}
+.page-container .page-title{font-size:20px;font-weight:700;line-height:1.5}
+.page-container .green-divider{margin:10px 0 25px}
+.page-container .table-container{border:1px solid #e0e0e0;border-radius:12px;box-shadow:0 2px 8px rgba(0,0,0,.08)}
+.page-container .b3-tablewrap{overflow-x:auto}
+.page-container .b3-table{border-collapse:collapse}
+.page-container .b3-table thead th{background:#e8f5e9;color:#666;border-bottom:1px solid #e0e0e0;font-size:13.6px;font-weight:600;letter-spacing:.05em}
+.page-container .b3-table tbody td{background:#fff;color:#333;border-top:1px solid #e0e0e0;font-size:15.2px}
+.page-container .b3-table tbody tr:hover td{background:#f8f9fa}
+.page-container .b3-filter{margin:6px 0 14px}
+.page-container .b3-filter__btn{font-size:12.8px}
+.page-container .b3-select{font-size:13.12px}
+.page-container .b3-pill{font-size:12px}
+.page-container .b3-tugaskan,.page-container .b3-ubah{font-size:12.48px}
+.page-container .b3-btn{font-size:14px}
+.page-container .b3-info{font-size:12.48px}
+.page-container .b3-info{border:1px solid #eee1a5}
+.page-container .b3-pager{margin-top:18px}
+
+@media (max-width:700px){
+    .page-container .search-box{width:100%}
+    .page-container .content-header{align-items:flex-start}
+}

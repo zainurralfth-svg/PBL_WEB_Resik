@@ -69,3 +69,27 @@
 .b3-table--penjemputan th:nth-child(5),.b3-table--penjemputan td:nth-child(5){text-align:center}
 .b3-table--penjemputan td{padding-top:8px;padding-bottom:8px;word-break:break-word}
 .b3-table--penjemputan .b3-pill{min-width:0;white-space:normal;line-height:1.3}
+
+/* Kerangka tabel konsisten dengan halaman admin Jenis dan Bank Sampah */
+.page-container .table-container{margin-top:0}
+.page-container .b3-tablewrap{border:1px solid #e0e0e0;border-radius:12px}
+.page-container .b3-table thead th{
+    height:auto;
+    padding:14px 20px;
+    background:#e8f5e9;
+    color:#666;
+    font-size:13.6px;
+    font-weight:600;
+    letter-spacing:.05em;
+    border-bottom:1px solid #e0e0e0;
+}
+.page-container .b3-table tbody td{
+    height:auto;
+    padding:14px 20px;
+    background:#fff;
+    color:#333;
+    font-size:15.2px;
+    border-top:1px solid #e0e0e0;
+}
+.page-container .b3-table tbody tr:hover td{background:#f8f9fa}
+.page-container .b3-table .b3-sub{color:#777}

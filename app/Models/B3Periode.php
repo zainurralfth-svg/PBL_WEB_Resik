@@ -20,6 +20,8 @@ class B3Periode extends Model
         'tgl_jemput',
         'berat_min',
         'berat_max',
+        'liter_min',
+        'liter_max',
         'id_petugas',
         'selesai_at',
     ];
@@ -30,6 +32,8 @@ class B3Periode extends Model
         'tgl_jemput' => 'date',
         'berat_min'  => 'decimal:2',
         'berat_max'  => 'decimal:2',
+        'liter_min'  => 'decimal:2',
+        'liter_max'  => 'decimal:2',
         'selesai_at' => 'datetime',
     ];
 
